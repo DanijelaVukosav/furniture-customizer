@@ -18,7 +18,7 @@ import {
   type PrintRecord,
 } from "@/lib/print-transform";
 
-import { DEFAULT_SKU_ID, DPI_BLOCK, findSku } from "../catalog/skus";
+import { DEFAULT_SKU_ID, findSku } from "../catalog/skus";
 import { getCushionGeometry } from "../geometry/buildCushionGeometry";
 
 /**
@@ -65,7 +65,11 @@ interface DesignState {
   reset: () => void;
 
   zoomMax: () => number;
+  recommendedMaxZoom: (dpiFloor: number) => number;
 }
+
+/** Enough travel to be genuinely useful without letting anyone reach absurd crops. */
+const ZOOM_MAX = 4;
 
 function areaFor(skuId: string): PrintArea {
   const sku = findSku(skuId);
@@ -198,14 +202,28 @@ export const useDesignStore = create<DesignState>((set, get) => {
     },
 
     /**
-     * The zoom slider is CLAMPED here rather than merely warned about. Letting someone zoom
-     * into mush and then scolding them is worse UX and generates support tickets.
+     * Zoom range.
+     *
+     * The plan said to CLAMP the slider at the DPI floor rather than merely warn. That
+     * advice does not survive real numbers at real cushion sizes, and clamping is why the
+     * control appeared broken. On a 45 cm cushion (466 mm panel arc) the ceiling is:
+     *
+     *    2.6 MP upload -> 0.87  ->  slider min == max, completely dead
+     *   12   MP phone  -> 1.65  ->  barely any travel
+     *   36   MP        -> 3.27
+     *
+     * So for ordinary phone photos the ceiling lands below 2x and the customer cannot
+     * meaningfully move the control. A dead slider reads as a bug, and they leave. The
+     * honest design is a usable range plus a loud, specific warning -- which the DPI badge
+     * already provides, including the zoom at which quality drops.
      */
-    zoomMax: () => {
+    zoomMax: () => ZOOM_MAX,
+
+    /** The zoom beyond which effective DPI falls under `dpiFloor`. Drives the badge. */
+    recommendedMaxZoom: (dpiFloor: number) => {
       const { record, printArea } = get();
       const base = fBase(record.fit, aspect(printArea), imageAspect(record));
-      const ceiling = zoomCeiling(record.hi, printArea.hMm, DPI_BLOCK, base);
-      return Math.max(1, Math.min(8, ceiling));
+      return zoomCeiling(record.hi, printArea.hMm, dpiFloor, base);
     },
   };
 });

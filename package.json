@@ -2,7 +2,7 @@
   "name": "furniture-customizer",
   "version": "0.1.0",
   "private": true,
-  "description": "Custom-printed cushion configurator — 3D print preview with live artwork placement",
+  "description": "Custom-printed cushion configurator \u2014 3D print preview with live artwork placement",
   "engines": {
     "node": ">=22.19.0",
     "pnpm": ">=11.0.0"
@@ -26,7 +26,8 @@
     "check:boundaries": "./scripts/check-boundaries.sh",
     "verify:transform": "python3 docs/reference/transform_reference.py",
     "guard:react": "pnpm ls react --depth 0",
-    "verify": "pnpm typecheck && pnpm lint && pnpm check:boundaries && pnpm test"
+    "verify": "pnpm typecheck && pnpm lint && pnpm check:boundaries && pnpm test",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

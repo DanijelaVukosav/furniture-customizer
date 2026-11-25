@@ -56,6 +56,8 @@ export const T = {
   dpiWarn: "Dovoljna rezolucija",
   dpiLow: "Niska rezolucija",
   dpiHint: "Veće uvećanje smanjuje rezoluciju štampe",
+  dpiRecommend: "Preporučeno uvećanje do",
+  dpiAlreadyLow: "Slika je ispod preporučene rezolucije i bez uvećanja",
 
   printArea: "Površina štampe",
   bothFaces: "Slika se štampa sa obe strane",

@@ -48,10 +48,18 @@ export function Uploader() {
   const setImage = useDesignStore((s) => s.setImage);
 
   async function handle(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const el = e.target;
+    const file = el.files?.[0];
     if (!file) return;
-    setImage({ status: "loading", wi: 1, hi: 1 });
-    setImage(await loadImageFile(file));
+    try {
+      setImage({ status: "loading", wi: 1, hi: 1 });
+      setImage(await loadImageFile(file));
+    } finally {
+      // Clearing the value is what makes "replace image" actually work. A file input fires
+      // `change` only when the selection CHANGES, so re-picking the same file -- or picking
+      // again after a rejected one -- is silently a no-op, which reads as a broken button.
+      el.value = "";
+    }
   }
 
   return (
@@ -225,6 +233,7 @@ export function QualityBadge() {
   const area = useDesignStore((s) => s.printArea);
   const record = useDesignStore((s) => s.record);
   const has = useDesignStore((s) => s.image.status === "ready");
+  const recommended = useDesignStore((s) => s.recommendedMaxZoom(DPI_WARN));
   if (!has) return null;
 
   const level = dpi >= DPI_WARN ? "good" : dpi >= DPI_BLOCK ? "warn" : "low";
@@ -244,6 +253,11 @@ export function QualityBadge() {
       <div className="opacity-80">
         {T.printArea}: {(area.wMm / 10).toFixed(1)} × {(area.hMm / 10).toFixed(1)} cm ·{" "}
         {T.bothFaces}
+      </div>
+      <div className="opacity-80">
+        {recommended > 1.02
+          ? `${T.dpiRecommend} ${Math.round(recommended * 100)}%`
+          : T.dpiAlreadyLow}
       </div>
       <div className="opacity-70">
         X {(record.panU * area.wMm / 10).toFixed(1)} cm · Y{" "}
