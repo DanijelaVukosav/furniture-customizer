@@ -1,0 +1,48 @@
+import type { CushionShape } from "../geometry/buildCushionGeometry";
+
+/**
+ * The product catalogue.
+ *
+ * MVP #1 has no database, so this typed table IS the catalogue. Its shape deliberately
+ * matches the Phase-2 `product_variants` table (docs/architecture.md), so moving it into
+ * Postgres is a data migration with no re-modelling.
+ *
+ * OPEN (product owner): the real SKU list. These are placeholders. The list MUST keep at
+ * least one non-square shape -- that is the only configuration that exercises the shear
+ * path in the texture matrix, where the error is exactly zero at 0/90/180 degrees and
+ * peaks at 45.
+ */
+export interface Sku {
+  id: string;
+  shape: CushionShape;
+  /** Finished face size in cm, as the customer sees it advertised. */
+  widthCm: number;
+  heightCm: number;
+  label: string;
+}
+
+export const SKUS: readonly Sku[] = [
+  { id: "sq-40", shape: "square", widthCm: 40, heightCm: 40, label: "Kvadratni 40 × 40" },
+  { id: "sq-45", shape: "square", widthCm: 45, heightCm: 45, label: "Kvadratni 45 × 45" },
+  { id: "sq-50", shape: "square", widthCm: 50, heightCm: 50, label: "Kvadratni 50 × 50" },
+  { id: "lu-30x50", shape: "lumbar", widthCm: 50, heightCm: 30, label: "Lumbalni 50 × 30" },
+  { id: "lu-40x60", shape: "lumbar", widthCm: 60, heightCm: 40, label: "Lumbalni 60 × 40" },
+  { id: "rd-40", shape: "round", widthCm: 40, heightCm: 40, label: "Okrugli ⌀ 40" },
+  { id: "rd-45", shape: "round", widthCm: 45, heightCm: 45, label: "Okrugli ⌀ 45" },
+] as const;
+
+export const DEFAULT_SKU_ID = "sq-45";
+
+export const findSku = (id: string): Sku =>
+  SKUS.find((s) => s.id === id) ?? SKUS.find((s) => s.id === DEFAULT_SKU_ID) ?? SKUS[0];
+
+/**
+ * Resolution thresholds.
+ *
+ * OPEN (print bureau): these are an industry rule of thumb for dye-sublimation on textile
+ * and are UNVERIFIED for this process. They are config rather than constants precisely so
+ * that dropping in the bureau's real numbers is a one-line change. Ask for two values:
+ * warn-below and refuse-below.
+ */
+export const DPI_WARN = 150;
+export const DPI_BLOCK = 100;

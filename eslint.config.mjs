@@ -102,6 +102,16 @@ const eslintConfig = defineConfig([
     },
   },
 
+  // react-hooks/immutability (a React Compiler rule) forbids mutating values captured
+  // from render. Imperative mutation of three.js objects is precisely the architecture
+  // here: writing texture.matrix from a store subscription is what keeps a drag at 60 fps
+  // with ZERO React re-renders of the 3D subtree. three.js objects are not React state and
+  // the compiler cannot know that, so the rule is off for this directory only.
+  {
+    files: ["src/features/configurator/preview3d/**/*.tsx"],
+    rules: { "react-hooks/immutability": "off" },
+  },
+
   globalIgnores([
     ".next/**",
     "out/**",

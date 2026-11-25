@@ -2,7 +2,16 @@
  * The cushion configurator.
  *
  * BOUNDARY 2 (docs/architecture.md): this file is the ONLY legal import path into this
- * feature. Deep imports are what make it impossible to extract into a package later, so
- * they are rejected by eslint rather than discouraged by convention.
+ * feature. Deep imports are rejected by eslint rather than discouraged by convention,
+ * because they are what would make extracting this into a package expensive later.
  */
 export const CONFIGURATOR_FEATURE = "configurator" as const;
+
+export { ConfiguratorPage } from "./ConfiguratorPage";
+export { SKUS, findSku, type Sku } from "./catalog/skus";
+export {
+  buildCushionGeometry,
+  getCushionGeometry,
+  type CushionParams,
+  type CushionShape,
+} from "./geometry/buildCushionGeometry";
