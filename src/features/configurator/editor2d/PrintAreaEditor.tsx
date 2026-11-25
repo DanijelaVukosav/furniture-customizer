@@ -5,6 +5,8 @@ import { useGesture } from "@use-gesture/react";
 
 import { aspect, imageAspect } from "@/lib/print-transform";
 
+import { findSku } from "../catalog/skus";
+import { EXPONENT } from "../geometry/buildCushionGeometry";
 import { useDesignStore } from "../store/useDesignStore";
 import { T } from "../strings";
 
@@ -22,11 +24,52 @@ import { T } from "../strings";
  * disagree. It doubles as the honest colour reference: it is unlit and untone-mapped, so
  * it shows the exact sRGB pixels that would go to the printer.
  */
+/**
+ * The cushion outline in print-UV space.
+ *
+ * The panel is a superellipse cut from a rectangular print, so the corners of the
+ * customer's artwork fall outside the fabric. Showing that boundary is the difference
+ * between "my image got cropped weirdly" and "I can see exactly what will be printed".
+ */
+function traceOutline(
+  ctx: CanvasRenderingContext2D,
+  n: number,
+  w: number,
+  h: number,
+) {
+  const STEPS = 240;
+  for (let i = 0; i <= STEPS; i++) {
+    const a = (i / STEPS) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const nx = Math.sign(c) * Math.abs(c) ** (2 / n);
+    const ny = Math.sign(s) * Math.abs(s) ** (2 / n);
+    const x = (nx / 2 + 0.5) * w;
+    const y = (1 - (ny / 2 + 0.5)) * h;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function strokeOutline(
+  ctx: CanvasRenderingContext2D,
+  n: number,
+  w: number,
+  h: number,
+) {
+  ctx.beginPath();
+  traceOutline(ctx, n, w, h);
+  ctx.stroke();
+}
+
 export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const printArea = useDesignStore((s) => s.printArea);
+  const skuId = useDesignStore((s) => s.skuId);
+  const exponent = EXPONENT[findSku(skuId).shape];
   const Ap = aspect(printArea);
 
   const draw = useCallback(() => {
@@ -85,33 +128,43 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
       ctx.restore();
     }
 
-    if (showGuides) {
-      // A 2 px white stroke with a 1 px dark halo: colour alone cannot meet contrast
-      // requirements against arbitrary customer artwork.
-      const inset = Math.min(Wcss, Hcss) * 0.06;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(0,0,0,0.45)";
-      ctx.setLineDash([6, 5]);
-      ctx.strokeRect(inset, inset, Wcss - inset * 2, Hcss - inset * 2);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "rgba(255,255,255,0.95)";
-      ctx.strokeRect(inset, inset, Wcss - inset * 2, Hcss - inset * 2);
-      ctx.setLineDash([]);
+    // Dim everything the cushion will not cover, so the croppable corners are obvious.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, Wcss, Hcss);
+    // traceOutline must NOT start a new path here -- the even-odd fill needs the full
+    // rectangle and the outline in ONE path, so the fill lands on the region BETWEEN them.
+    traceOutline(ctx, exponent, Wcss, Hcss);
+    ctx.fillStyle = "rgba(248,247,244,0.82)";
+    ctx.fill("evenodd");
+    ctx.restore();
 
-      ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    // The outline itself: dark halo under a white stroke, because colour alone cannot
+    // carry contrast against arbitrary customer artwork.
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "rgba(40,36,30,0.55)";
+    strokeOutline(ctx, exponent, Wcss, Hcss);
+    ctx.lineWidth = 1.75;
+    ctx.strokeStyle = "rgba(255,255,255,0.95)";
+    strokeOutline(ctx, exponent, Wcss, Hcss);
+
+    if (showGuides) {
+      ctx.strokeStyle = "rgba(90,84,74,0.45)";
       ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
       ctx.beginPath();
       ctx.moveTo(Wcss / 2, 0);
       ctx.lineTo(Wcss / 2, Hcss);
       ctx.moveTo(0, Hcss / 2);
       ctx.lineTo(Wcss, Hcss / 2);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     ctx.strokeStyle = "rgba(60,55,48,0.55)";
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, Wcss - 1, Hcss - 1);
-  }, [Ap, showGuides]);
+  }, [Ap, showGuides, exponent]);
 
   // Redraw on any committed change, imperatively, without re-rendering React.
   useEffect(() => useDesignStore.subscribe(draw), [draw]);

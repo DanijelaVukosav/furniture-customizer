@@ -41,3 +41,5 @@ yarn-error.log*
 *.tsbuildinfo
 dev.log
 smoke.png
+shot.png
+*.shot.png

@@ -29,6 +29,15 @@ export interface CushionParams {
   shape: CushionShape;
   /** Grid resolution per axis. 40 gives ~6.7k triangles. */
   segments?: number;
+  /**
+   * Side-band height as a fraction of thickness.
+   *
+   * 0 = knife edge: the front and back panels are sewn directly to each other, which is
+   * what an ordinary decorative cushion is, and what we default to. A non-zero gusset
+   * makes a BOXED cushion (seat pads, some floor cushions) -- a different product, and one
+   * whose band would need its own artwork or the print visibly stops at the seam.
+   */
+  gussetRatio?: number;
 }
 
 export interface CushionGeometryResult {
@@ -44,7 +53,7 @@ export interface CushionGeometryResult {
 }
 
 /** Superellipse exponent per shape. n = 2 makes `round` the same code path, not a special case. */
-const EXPONENT: Record<CushionShape, number> = {
+export const EXPONENT: Record<CushionShape, number> = {
   square: 4.5,
   rectangular: 4.0,
   lumbar: 4.0,
@@ -144,7 +153,7 @@ export function buildCushionGeometry(params: CushionParams): CushionGeometryResu
   const n = EXPONENT[shape];
 
   const thickness = Math.min(0.15, Math.max(0.09, 0.28 * Math.min(w, h)));
-  const gusset = thickness * 0.34;
+  const gusset = thickness * (params.gussetRatio ?? 0);
 
   const tmp = new THREE.Vector3();
   const pt = (u: number, v: number, sign: 1 | -1) =>
@@ -156,7 +165,10 @@ export function buildCushionGeometry(params: CushionParams): CushionGeometryResu
   const down = arcTable((t) => pt(0.5, t, 1).clone());
 
   const grid = (N + 1) * (N + 1);
-  const ring = perimeter(N);
+  // With a knife edge the two shells already meet at z = 0 on the seam, so a band of
+  // zero-height quads would only add degenerate triangles.
+  const hasGusset = gusset > 1e-6;
+  const ring = hasGusset ? perimeter(N) : [];
   const ringLen = ring.length;
 
   // front grid | back grid | gusset front ring | gusset back ring
@@ -170,16 +182,24 @@ export function buildCushionGeometry(params: CushionParams): CushionGeometryResu
   const GB = grid * 2 + ringLen;
 
   // ---- the two printable shells ----
+  //
+  // UV comes from the vertex's ACTUAL footprint position, not from the grid parameter.
+  // This distinction is the whole difference between a clean print and a visibly warped
+  // one. The superellipse footprint map scales each point by cheb/seL, which pulls the
+  // corners inward by up to ~14% of half-width on a square cushion. Reading the arc-length
+  // table at the grid parameter therefore assigns a corner vertex u = 1.0 when its real
+  // position is only 0.93 of the way across -- so the artwork gets stretched into the
+  // rounded corners, and straight lines in the image come out scalloped.
   for (let j = 0; j <= N; j++) {
     const v = j / N;
-    const av = down.lookup(v);
     for (let i = 0; i <= N; i++) {
       const u = i / N;
-      const au = across.lookup(u);
       const k = j * (N + 1) + i;
 
       // front: +Z, u to the viewer's right, v up
       const pf = pt(u, v, 1);
+      const au = across.lookup(pf.x / (w / 2) / 2 + 0.5);
+      const av = down.lookup(pf.y / (h / 2) / 2 + 0.5);
       positions[k * 3] = pf.x;
       positions[k * 3 + 1] = pf.y;
       positions[k * 3 + 2] = pf.z;
@@ -272,7 +292,9 @@ export function buildCushionGeometry(params: CushionParams): CushionGeometryResu
 
   // material 0 = printed fabric (both faces), material 1 = plain fabric (gusset)
   geometry.addGroup(0, printedIdx.length, 0);
-  geometry.addGroup(printedIdx.length, gussetIdx.length, 1);
+  if (gussetIdx.length > 0) {
+    geometry.addGroup(printedIdx.length, gussetIdx.length, 1);
+  }
 
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();

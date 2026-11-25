@@ -10,6 +10,7 @@ export const CONFIGURATOR_FEATURE = "configurator" as const;
 export { ConfiguratorPage } from "./ConfiguratorPage";
 export { SKUS, findSku, type Sku } from "./catalog/skus";
 export {
+  EXPONENT,
   buildCushionGeometry,
   getCushionGeometry,
   type CushionParams,
