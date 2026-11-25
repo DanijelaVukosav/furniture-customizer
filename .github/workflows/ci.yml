@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Turbopack and Next collect anonymous telemetry by default; off in CI.
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  # Fast, blocking. Everything here should finish in a couple of minutes.
+  static:
+    name: typecheck · lint · boundaries · unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # @react-three/fiber peers react ">=19 <19.4" -- an UPPER bound. A Dependabot bump or
+      # a stray `react@latest` either breaks the install or, worse, installs under
+      # --legacy-peer-deps and fails at runtime inside the reconciler. Fail here instead.
+      - name: Guard the react version ceiling
+        run: |
+          resolved=$(pnpm ls react --depth 0 --json | node -e \
+            'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+               const j=JSON.parse(s); console.log(j[0].dependencies.react.version)})')
+          echo "resolved react: $resolved"
+          case "$resolved" in
+            19.3.*) echo "ok" ;;
+            *) echo "::error::react resolved to $resolved; @react-three/fiber@9 requires >=19 <19.4. Pin it." ; exit 1 ;;
+          esac
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+
+      # Asserts the two architectural boundaries are ENFORCED, not merely configured.
+      # A lint rule that has stopped matching looks identical to a clean codebase.
+      - run: pnpm check:boundaries
+
+      - run: pnpm test
+
+      # The transform math has an independently-written reference implementation with 17
+      # executable proofs. It is pure Python with no dependencies, so it costs ~2s.
+      - name: Verify the transform reference implementation
+        run: pnpm verify:transform
+
+  # Blocking. The size budget is the point: it fails the moment `three` leaks out of the
+  # dynamically-imported chunk into the shell, which is the one bundle regression that
+  # would wreck LCP on the catalogue and checkout routes.
+  build:
+    name: build · bundle budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm size
+
+  # TODO(Stage 9): e2e (blocking) and visual regression (advisory on PRs, blocking on main).
+  #
+  # Both need Chromium launched with ALL THREE flags hoisted into one shared constant:
+  #   --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader
+  # Since ~Chrome 130 the automatic SwiftShader fallback for WebGL is gone: omit the third
+  # and context creation FAILS with a blank canvas, no console error, and a green-but-
+  # meaningless suite. A sanity spec must assert gl.getParameter(gl.VERSION) is non-null so
+  # a flag regression fails loudly.
+  #
+  # Visual baselines must be generated ONLY inside the pinned Playwright container, with
+  # dpr={1} AND deviceScaleFactor: 1, frameloop="demand" and a fixed camera. Force
+  # --update-snapshots=none in CI: Playwright 1.64 changed `missing` to PASS, so a
+  # baseline-less run goes green and writes nothing.

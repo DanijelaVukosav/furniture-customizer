@@ -1,0 +1,15 @@
+allowBuilds:
+  '@parcel/watcher': set this to true or false
+  '@swc/core': set this to true or false
+  sharp: false
+  unrs-resolver: false
+minimumReleaseAgeExclude:
+  - '@boundaries/policies@1.1.0'
+  - '@types/node@22.20.7'
+  - '@types/react@19.3.3'
+  - '@vitest/coverage-v8@5.1.2'
+  - '@vitest/mocker@5.1.2'
+  - '@vitest/spy@5.1.2'
+  - eslint-plugin-boundaries@7.4.5
+  - next-intl@4.16.2
+  - vitest@5.1.2
