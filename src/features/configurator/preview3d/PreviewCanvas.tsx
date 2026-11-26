@@ -6,7 +6,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 type CameraControlsImpl = ComponentRef<typeof CameraControls>;
 
-import { findSku } from "../catalog/skus";
+import { findSku, modelFor } from "../catalog/skus";
 import { useDesignStore } from "../store/useDesignStore";
 import { T } from "../strings";
 import { CushionMesh } from "./CushionMesh";
@@ -116,7 +116,10 @@ export function PreviewCanvas() {
   // Distance that frames the cushion with a little air, from its largest dimension. A
   // fixed camera position suits exactly one SKU; a 60 cm lumbar overflows the frame that
   // flattered a 40 cm square.
-  const size = Math.max(sku.widthCm, sku.heightCm) / 100;
+  // An armchair is deep as well as wide, so framing has to come from the model's real
+  // bounds rather than a cushion's two advertised dimensions.
+  const bounds = modelFor(sku).size;
+  const size = Math.max(bounds.w, bounds.h, bounds.d);
   const distance = (size * 1.32) / (2 * Math.tan((FOV * Math.PI) / 360));
 
   // The Canvas camera prop wins on first mount, so the INITIAL position has to be derived

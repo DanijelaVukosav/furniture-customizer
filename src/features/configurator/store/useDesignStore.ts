@@ -18,8 +18,8 @@ import {
   type PrintRecord,
 } from "@/lib/print-transform";
 
-import { DEFAULT_SKU_ID, findSku } from "../catalog/skus";
-import { getCushionGeometry } from "../geometry/buildCushionGeometry";
+import { DEFAULT_SKU_ID, findSku, modelFor } from "../catalog/skus";
+import { primaryPrintArea } from "../geometry/productModel";
 
 /**
  * BOUNDARY 3 (docs/architecture.md): this store lives OUTSIDE the <Canvas>.
@@ -72,12 +72,7 @@ interface DesignState {
 const ZOOM_MAX = 4;
 
 function areaFor(skuId: string): PrintArea {
-  const sku = findSku(skuId);
-  return getCushionGeometry({
-    w: sku.widthCm / 100,
-    h: sku.heightCm / 100,
-    shape: sku.shape,
-  }).printArea;
+  return primaryPrintArea(modelFor(findSku(skuId)));
 }
 
 // Must come from the generator, not a literal: these are panel ARC LENGTHS, which are
