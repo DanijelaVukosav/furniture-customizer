@@ -10,28 +10,39 @@
  * never warms the artwork beside it.
  */
 @theme {
-  --color-paper: #f2f2f1;
-  --color-panel: #ffffff;
-  --color-ink: #14171a;
-  --color-muted: #6b7074;
-  --color-faint: #9aa0a3;
-  --color-line: #dedfde;
-  --color-line-strong: #c6c8c6;
+  /* The shop around the product: warm paper, so it feels like a place you buy from. */
+  --color-paper: #f6f2eb;
+  --color-panel: #fffefb;
+  --color-ink: #1d1a17;
+  --color-muted: #6e6459;
+  --color-faint: #9d9389;
+  --color-line: #e7e0d5;
+  --color-line-strong: #d2c9bb;
 
+  /* The product stage stays NEUTRAL. This is the one surface where the customer judges
+     their own colours, and a warm surround would bias that judgement -- the same reason
+     print shops proof against neutral grey. The warmth lives everywhere else. */
   --color-stage-top: #c6cac8;
   --color-stage-bottom: #969c99;
 
+  /* Dyes from the regional kilim tradition: indigo and madder. Indigo carries the actions
+     because it reads as trustworthy; madder marks the things worth looking at. Madder is
+     deeper and bluer than terracotta, which keeps it out of default territory. */
   --color-indigo: #2e3a6e;
-  --color-indigo-soft: #e8eaf2;
+  --color-indigo-soft: #e9eaf3;
+  --color-madder: #9e3b35;
+  --color-madder-soft: #f6eae8;
+  --color-saffron: #b9832a;
 
-  --color-ok: #2f6b4f;
-  --color-ok-soft: #e7f0eb;
+  --color-ok: #3d6b4a;
+  --color-ok-soft: #eaf0e9;
   --color-warn: #8a6321;
-  --color-warn-soft: #f6efe2;
-  --color-low: #9b3a33;
-  --color-low-soft: #f7eae9;
+  --color-warn-soft: #f7efe1;
+  --color-low: #9e3b35;
+  --color-low-soft: #f6eae8;
 
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
 }
 
 html {
@@ -46,10 +57,13 @@ html {
  * tracking opens up as type gets smaller and closes as it gets larger, per Bringhurst.
  * These are set once here rather than sprinkled across components.
  */
+/* Newsreader appears in exactly two places -- the name and the price -- so that it reads
+   as a deliberate accent rather than decoration sprayed over the interface. */
 .t-display {
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: -0.018em;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  font-optical-sizing: auto;
 }
 .t-body {
   font-size: 0.8125rem;
@@ -105,7 +119,19 @@ body {
       );
   }
 
+  /* Section headings name things, so they take the serif. Control labels operate things,
+     so they stay in the sans -- see .ctl-label. The split keeps the panel feeling like a
+     catalogue rather than a settings dialog, without the serif creeping everywhere. */
   .field-label {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    font-optical-sizing: auto;
+    color: var(--color-ink);
+  }
+
+  .ctl-label {
     font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: -0.004em;
@@ -140,10 +166,11 @@ body {
     transition: background-color 120ms ease, border-color 120ms ease;
   }
   .ctl:hover:not(:disabled) {
-    background: #f7f7f6;
+    background: #f9f6f1;
+    border-color: var(--color-faint);
   }
   .ctl:active:not(:disabled) {
-    background: #eeefee;
+    background: #f2ede5;
   }
   .ctl:disabled {
     opacity: 0.38;

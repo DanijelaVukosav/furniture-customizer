@@ -10,8 +10,9 @@ import {
   type ReactNode,
 } from "react";
 
-import { DPI_BLOCK, DPI_WARN, SKUS, findSku } from "../catalog/skus";
-import { EXPONENT } from "../geometry/buildCushionGeometry";
+import { DPI_BLOCK, DPI_WARN, SKUS, findSku, type Sku } from "../catalog/skus";
+import { EXPONENT, getCushionGeometry } from "../geometry/buildCushionGeometry";
+import { drawArtwork, traceSuperellipse } from "./canvasDraw";
 import { useDesignStore } from "../store/useDesignStore";
 import { T } from "../strings";
 import { loadImageFile } from "../upload/loadImage";
@@ -43,25 +44,80 @@ export function Section({
  * difference between a square, a lumbar and a round cushion is entirely visual, so the
  * control should be too.
  */
-function Silhouette({ n, aspect }: { n: number; aspect: number }) {
-  const S = 44;
-  const w = aspect >= 1 ? S : S * aspect;
-  const h = aspect >= 1 ? S / aspect : S;
-  const pts: string[] = [];
-  for (let i = 0; i <= 72; i++) {
-    const a = (i / 72) * Math.PI * 2;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const nx = Math.sign(c) * Math.abs(c) ** (2 / n);
-    const ny = Math.sign(s) * Math.abs(s) ** (2 / n);
-    pts.push(`${(S / 2 + (nx * w) / 2).toFixed(2)},${(S / 2 - (ny * h) / 2).toFixed(2)}`);
-  }
-  const d = pts.join(" ");
+/**
+ * The cushion's real outline, with the customer's own design inside it.
+ *
+ * This is the one control that earns a canvas instead of an icon. Picking between a square,
+ * a lumbar and a round cushion is a visual judgement, and the honest question is not "what
+ * shape is that" but "how does MY picture sit on it" -- each shape has a different aspect,
+ * so cover-fit crops each one differently. Showing that is both the useful answer and the
+ * reason someone tries the other shapes at all.
+ *
+ * It draws through the same helpers as the big editor, so a chip can never disagree with
+ * the preview it is a thumbnail of.
+ */
+function Silhouette({ sku, active }: { sku: Sku; active: boolean }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const record = useDesignStore((s) => s.record);
+  const art = useDesignStore((s) =>
+    s.image.status === "ready" ? s.image.canvas : undefined,
+  );
+
+  const n = EXPONENT[sku.shape];
+  const ratio = sku.widthCm / sku.heightCm;
+
+  useEffect(() => {
+    const el = ref.current;
+    const ctx = el?.getContext("2d");
+    if (!el || !ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const S = 56;
+    const w = ratio >= 1 ? S : S * ratio;
+    const h = ratio >= 1 ? S / ratio : S;
+    el.width = Math.round(w * dpr);
+    el.height = Math.round(h * dpr);
+    el.style.width = `${w}px`;
+    el.style.height = `${h}px`;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.beginPath();
+    traceSuperellipse(ctx, n, w, h, 96);
+
+    if (art) {
+      // Each shape has its own panel arc lengths, so each crops the design differently --
+      // which is exactly what makes this worth drawing.
+      const area = getCushionGeometry({
+        w: sku.widthCm / 100,
+        h: sku.heightCm / 100,
+        shape: sku.shape,
+      }).printArea;
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = record.bgHex;
+      ctx.fillRect(0, 0, w, h);
+      drawArtwork(ctx, art, record, area, w, h);
+      ctx.restore();
+      ctx.beginPath();
+      traceSuperellipse(ctx, n, w, h, 96);
+      ctx.strokeStyle = active ? "rgba(46,58,110,0.9)" : "rgba(29,26,23,0.35)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = active ? "rgba(46,58,110,0.14)" : "rgba(29,26,23,0.07)";
+      ctx.fill();
+      ctx.strokeStyle = active ? "rgba(46,58,110,0.85)" : "rgba(29,26,23,0.4)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  }, [art, record, n, ratio, active, sku.shape, sku.widthCm, sku.heightCm]);
+
   return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="h-10 w-10" aria-hidden="true">
-      <polygon points={d} fill="currentColor" opacity={0.13} />
-      <polygon points={d} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
-    </svg>
+    <div className="flex h-14 items-center justify-center">
+      <canvas ref={ref} aria-hidden="true" className="rounded-[3px]" />
+    </div>
   );
 }
 
@@ -71,7 +127,7 @@ export function ShapePicker() {
 
   return (
     <Section title={T.shape} hint={T.shapeHint}>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
         {SKUS.map((s) => {
           const active = s.id === skuId;
           return (
@@ -86,7 +142,7 @@ export function ShapePicker() {
                   : "border-line bg-panel text-muted hover:border-line-strong hover:text-ink"
               }`}
             >
-              <Silhouette n={EXPONENT[s.shape]} aspect={s.widthCm / s.heightCm} />
+              <Silhouette sku={s} active={active} />
               <span className={`text-xs tabular-nums leading-tight ${active ? "font-semibold text-ink" : ""}`}>
                 {s.widthCm} × {s.heightCm}
               </span>
@@ -261,7 +317,7 @@ function SliderRow({
   return (
     <div className="space-y-1">
       <div className="flex items-baseline justify-between">
-        <label htmlFor={id} className="field-label">
+        <label htmlFor={id} className="ctl-label">
           {label}
         </label>
         <span className="text-xs tabular-nums text-muted">
@@ -362,7 +418,7 @@ export function PlacementControls() {
       </div>
 
       <div className="space-y-2">
-        <span className="field-label">{T.move}</span>
+        <span className="ctl-label">{T.move}</span>
         <div className="mx-auto grid w-[164px] grid-cols-3 gap-1.5">
           <span />
           <button type="button" disabled={!has} onClick={() => nudgeMm(0, 1)} className="ctl !px-0" aria-label={T.moveUp}>
@@ -488,7 +544,7 @@ export function OrderSummary() {
           <p className="text-[13px] font-semibold">{sku.label}</p>
           <p className="hint">{T.orderHint}</p>
         </div>
-        <p className="shrink-0 text-lg font-semibold tabular-nums tracking-[-0.02em]">
+        <p className="t-display shrink-0 text-[1.4rem] leading-none tabular-nums">
           {dinars.format(sku.priceRsd)}
         </p>
       </div>

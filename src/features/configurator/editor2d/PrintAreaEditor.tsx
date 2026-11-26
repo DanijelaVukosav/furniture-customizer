@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useGesture } from "@use-gesture/react";
 
-import { aspect, imageAspect } from "@/lib/print-transform";
+import { aspect } from "@/lib/print-transform";
 
 import { findSku } from "../catalog/skus";
+import { drawArtwork, traceSuperellipse } from "./canvasDraw";
 import { EXPONENT } from "../geometry/buildCushionGeometry";
 import { useDesignStore } from "../store/useDesignStore";
 import { T } from "../strings";
@@ -31,27 +32,6 @@ import { T } from "../strings";
  * customer's artwork fall outside the fabric. Showing that boundary is the difference
  * between "my image got cropped weirdly" and "I can see exactly what will be printed".
  */
-function traceOutline(
-  ctx: CanvasRenderingContext2D,
-  n: number,
-  w: number,
-  h: number,
-) {
-  const STEPS = 240;
-  for (let i = 0; i <= STEPS; i++) {
-    const a = (i / STEPS) * Math.PI * 2;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const nx = Math.sign(c) * Math.abs(c) ** (2 / n);
-    const ny = Math.sign(s) * Math.abs(s) ** (2 / n);
-    const x = (nx / 2 + 0.5) * w;
-    const y = (1 - (ny / 2 + 0.5)) * h;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-}
-
 function strokeOutline(
   ctx: CanvasRenderingContext2D,
   n: number,
@@ -59,7 +39,7 @@ function strokeOutline(
   h: number,
 ) {
   ctx.beginPath();
-  traceOutline(ctx, n, w, h);
+  traceSuperellipse(ctx, n, w, h);
   ctx.stroke();
 }
 
@@ -77,7 +57,7 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
 
-    const { record, derived, image } = useDesignStore.getState();
+    const { record, image } = useDesignStore.getState();
 
     // Fit the print rectangle inside the available box, preserving its aspect.
     const boxW = wrap.clientWidth;
@@ -106,25 +86,11 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     ctx.fillRect(0, 0, Wcss, Hcss);
 
     if (image.status === "ready" && image.canvas) {
-      const Ai = imageAspect(record);
-      const h = derived.f * Hcss;
-      const w = h * Ai;
-
-      // The image centre in print space. +panV is UP, screen y is DOWN.
-      const cx = (0.5 + record.panU) * Wcss;
-      const cy = (0.5 - record.panV) * Hcss;
-
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, Wcss, Hcss);
       ctx.clip();
-
-      ctx.translate(cx, cy);
-      // theta is CCW in UV space; canvas y points down, so render -theta.
-      ctx.rotate((-record.thetaDeg * Math.PI) / 180);
-      ctx.scale(record.flipH ? -1 : 1, record.flipV ? -1 : 1);
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(image.canvas, -w / 2, -h / 2, w, h);
+      drawArtwork(ctx, image.canvas, record, printArea, Wcss, Hcss);
       ctx.restore();
     }
 
@@ -134,7 +100,7 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     ctx.rect(0, 0, Wcss, Hcss);
     // traceOutline must NOT start a new path here -- the even-odd fill needs the full
     // rectangle and the outline in ONE path, so the fill lands on the region BETWEEN them.
-    traceOutline(ctx, exponent, Wcss, Hcss);
+    traceSuperellipse(ctx, exponent, Wcss, Hcss);
     ctx.fillStyle = "rgba(242,242,241,0.86)";
     ctx.fill("evenodd");
     ctx.restore();
@@ -164,7 +130,7 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     ctx.strokeStyle = "rgba(198,200,198,1)";
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, Wcss - 1, Hcss - 1);
-  }, [Ap, showGuides, exponent]);
+  }, [Ap, showGuides, exponent, printArea]);
 
   // Redraw on any committed change, imperatively, without re-rendering React.
   useEffect(() => useDesignStore.subscribe(draw), [draw]);

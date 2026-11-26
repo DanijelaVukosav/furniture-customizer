@@ -117,7 +117,7 @@ export function PreviewCanvas() {
   // fixed camera position suits exactly one SKU; a 60 cm lumbar overflows the frame that
   // flattered a 40 cm square.
   const size = Math.max(sku.widthCm, sku.heightCm) / 100;
-  const distance = (size * 1.45) / (2 * Math.tan((FOV * Math.PI) / 360));
+  const distance = (size * 1.32) / (2 * Math.tan((FOV * Math.PI) / 360));
 
   // The Canvas camera prop wins on first mount, so the INITIAL position has to be derived
   // from the same distance -- otherwise a 60 cm lumbar opens cropped and only reframes

@@ -110,7 +110,7 @@ export function ConfiguratorPage() {
 
       <div className="flex min-h-0 flex-col border-line bg-paper lg:border-l">
         <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line px-5 py-3.5 lg:px-6 lg:py-4">
-          <h1 className="text-[17px] font-semibold tracking-[-0.015em]">{T.appTitle}</h1>
+          <h1 className="t-display text-[1.35rem] leading-none">{T.appTitle}</h1>
           <p className="text-xs text-muted">{T.tagline}</p>
         </header>
 
