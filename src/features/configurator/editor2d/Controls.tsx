@@ -10,9 +10,8 @@ import {
   type ReactNode,
 } from "react";
 
-import { DPI_BLOCK, DPI_WARN, SKUS, findSku, modelFor, type Sku } from "../catalog/skus";
-import { EXPONENT } from "../geometry/buildCushionGeometry";
-import { primaryPrintArea } from "../geometry/productModel";
+import { DPI_BLOCK, DPI_WARN, SKUS, findSku, type Sku } from "../catalog/skus";
+import { EXPONENT, getCushionGeometry } from "../geometry/buildCushionGeometry";
 import { drawArtwork, traceSuperellipse } from "./canvasDraw";
 import { useDesignStore } from "../store/useDesignStore";
 import { T } from "../strings";
@@ -90,7 +89,11 @@ function Silhouette({ sku, active }: { sku: Sku; active: boolean }) {
     if (art) {
       // Each shape has its own panel arc lengths, so each crops the design differently --
       // which is exactly what makes this worth drawing.
-      const area = primaryPrintArea(modelFor(sku));
+      const area = getCushionGeometry({
+        w: sku.widthCm / 100,
+        h: sku.heightCm / 100,
+        shape: sku.shape,
+      }).printArea;
       ctx.save();
       ctx.clip();
       ctx.fillStyle = record.bgHex;
@@ -109,7 +112,7 @@ function Silhouette({ sku, active }: { sku: Sku; active: boolean }) {
       ctx.lineWidth = 1.4;
       ctx.stroke();
     }
-  }, [art, record, n, ratio, active, sku]);
+  }, [art, record, n, ratio, active, sku.shape, sku.widthCm, sku.heightCm]);
 
   return (
     <div className="flex h-14 items-center justify-center">

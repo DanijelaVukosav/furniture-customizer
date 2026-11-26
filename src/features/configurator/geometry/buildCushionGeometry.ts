@@ -30,21 +30,6 @@ export interface CushionParams {
   /** Grid resolution per axis. 40 gives ~6.7k triangles. */
   segments?: number;
   /**
-   * Centre thickness in metres. Derived from the face size when omitted, which is right
-   * for a cushion but not for furniture: an armrest is small in plan yet deliberately
-   * chunky, and the derived clamp would render it as a thin paddle.
-   */
-  thickness?: number;
-  /**
-   * Inflation profile, d(rho) = (1 - rho^p)^q, plus the corner pull-in.
-   *
-   * The defaults describe a stuffed pillow. A large p flattens the top and confines the
-   * curvature to the rim, which turns the same generator into a slab -- needed for a
-   * plinth, because two pillows stacked on each other only meet at their CENTRES: their
-   * rims taper to zero thickness, leaving a visible gap all the way round.
-   */
-  profile?: { p?: number; q?: number; ear?: number };
-  /**
    * Side-band height as a fraction of thickness.
    *
    * 0 = knife edge: the front and back panels are sewn directly to each other, which is
@@ -100,7 +85,6 @@ function surfacePoint(
   thickness: number,
   gusset: number,
   n: number,
-  prof: { p: number; q: number; ear: number },
   out: THREE.Vector3,
 ): THREE.Vector3 {
   const xh = 2 * u - 1;
@@ -114,8 +98,8 @@ function surfacePoint(
   const y = yh * s * (h / 2);
 
   // cheb is the normalised distance to the seam: 0 at the centre, 1 at the seam.
-  const d = Math.pow(Math.max(0, 1 - Math.pow(cheb, prof.p)), prof.q);
-  const ear = 1 - prof.ear * Math.abs(xh * yh);
+  const d = Math.pow(Math.max(0, 1 - Math.pow(cheb, P)), Q);
+  const ear = 1 - K_EAR * Math.abs(xh * yh);
   const z = sign * (gusset / 2 + (thickness / 2 - gusset / 2) * d) * ear;
 
   return out.set(x, y, z);
@@ -168,19 +152,12 @@ export function buildCushionGeometry(params: CushionParams): CushionGeometryResu
   const N = params.segments ?? 40;
   const n = EXPONENT[shape];
 
-  const thickness =
-    params.thickness ?? Math.min(0.15, Math.max(0.09, 0.28 * Math.min(w, h)));
+  const thickness = Math.min(0.15, Math.max(0.09, 0.28 * Math.min(w, h)));
   const gusset = thickness * (params.gussetRatio ?? 0);
-
-  const prof = {
-    p: params.profile?.p ?? P,
-    q: params.profile?.q ?? Q,
-    ear: params.profile?.ear ?? K_EAR,
-  };
 
   const tmp = new THREE.Vector3();
   const pt = (u: number, v: number, sign: 1 | -1) =>
-    surfacePoint(u, v, sign, w, h, thickness, gusset, n, prof, tmp);
+    surfacePoint(u, v, sign, w, h, thickness, gusset, n, tmp);
 
   // Arc length along the two central cross-sections of the front panel. The inflation is
   // symmetric, so these are the right first-order reparameterisation for the whole island.
@@ -335,14 +312,10 @@ export function buildCushionGeometry(params: CushionParams): CushionGeometryResu
  * not optional: forgetting it is the single most common memory leak in configurators.
  */
 const cache = new Map<string, CushionGeometryResult>();
-// Must exceed the largest product's part count with room to spare: eviction DISPOSES, so
-// a tight cache could destroy a geometry that the product being built still needs.
-const MAX_CACHED = 16;
+const MAX_CACHED = 6;
 
 export function getCushionGeometry(params: CushionParams): CushionGeometryResult {
-  const key = [params.shape, params.w, params.h, params.thickness ?? 'auto',
-    params.profile?.p ?? '', params.profile?.q ?? '', params.profile?.ear ?? '',
-    params.segments ?? 40].join('-');
+  const key = `${params.shape}-${params.w}x${params.h}-${params.segments ?? 40}`;
   const hit = cache.get(key);
   if (hit) return hit;
 

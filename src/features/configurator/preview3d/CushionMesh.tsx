@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
-import { findSku, modelFor } from "../catalog/skus";
-import { buildProduct } from "../geometry/productModel";
+import { findSku } from "../catalog/skus";
+import { getCushionGeometry } from "../geometry/buildCushionGeometry";
 import { useDesignStore } from "../store/useDesignStore";
 import {
   createPlainFabricMaterial,
@@ -26,11 +26,15 @@ export function CushionMesh() {
 
   const sku = findSku(skuId);
 
-  // One cushion is one part; an armchair is five. Nothing below cares which.
-  const { parts, centreY } = useMemo(() => {
-    const model = modelFor(sku);
-    return { parts: buildProduct(model), centreY: model.centreY };
-  }, [sku]);
+  const { geometry } = useMemo(
+    () =>
+      getCushionGeometry({
+        w: sku.widthCm / 100,
+        h: sku.heightCm / 100,
+        shape: sku.shape,
+      }),
+    [sku.widthCm, sku.heightCm, sku.shape],
+  );
 
   const weave = useMemo(() => createWeaveNormalMap(), []);
   const materials = useMemo(
@@ -113,25 +117,13 @@ export function CushionMesh() {
 
   useEffect(() => {
     invalidate();
-  }, [parts, invalidate]);
+  }, [geometry, invalidate]);
 
   return (
-    // Lifted so the product sits centred in frame rather than hanging from the origin.
-    <group position={[0, -centreY, 0]}>
-      {parts.map((part) => (
-        <mesh
-          key={part.id}
-          geometry={part.built.geometry}
-          // Printable parts take the artwork material; the rest take plain fabric. Every
-          // printable part cover-fits the SAME artwork to its OWN panel dimensions, which
-          // is what an upholsterer does with one bolt of printed cloth.
-          material={part.printable ? materials[0] : materials[1]}
-          position={part.position}
-          rotation={part.rotation}
-          castShadow
-          receiveShadow
-        />
-      ))}
-    </group>
+    <mesh geometry={geometry} material={materials} castShadow receiveShadow>
+      {/* Both faces carry the same artwork, so the two shells share material slot 0 and
+          the gusset takes slot 1. The back panel's UV island is mirrored in u by the
+          geometry builder so the artwork reads correctly from behind. */}
+    </mesh>
   );
 }

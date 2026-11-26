@@ -30,7 +30,6 @@ const SIZES = {
   "lu-40x60": "60 \u00d7 40",
   "rd-40": "40 \u00d7 40",
   "rd-45": "45 \u00d7 45",
-  "ac-01": "84 \u00d7 78",
 };
 await page.evaluate((label) => {
   const btn = [...document.querySelectorAll("button")].find(
