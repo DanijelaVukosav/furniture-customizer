@@ -56,6 +56,22 @@ const settle = (page) => page.waitForTimeout(1400);
     `az ${afterWheel.az} -> ${afterDrag.az}`,
   );
 
+  // The face toggle is the control that DEMONSTRATES "printed on both sides", so it is a
+  // claim the page makes and therefore worth asserting.
+  // The presets are ABSOLUTE targets, so normalise to the front first -- comparing against
+  // wherever a drag happened to leave the camera measures nothing.
+  await page.getByRole("button", { name: "Lice" }).click();
+  await settle(page);
+  const azFront = (await readCam(page)).az;
+  await page.getByRole("button", { name: "Poleđina" }).click();
+  await settle(page);
+  const azBack = (await readCam(page)).az;
+  const swung = Math.abs(Math.abs(azBack - azFront) - 180) < 15;
+  check("the back view swings the cushion round", swung, `az ${azFront} -> ${azBack}`);
+
+  await page.getByRole("button", { name: "Lice" }).click();
+  await settle(page);
+
   // the zoom buttons must work too
   const d0 = (await readCam(page)).dist;
   await page.getByLabel("Udaljite prikaz").click();

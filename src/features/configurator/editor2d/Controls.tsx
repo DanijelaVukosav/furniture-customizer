@@ -387,7 +387,7 @@ export function OrderBar() {
     // Sticky SCOPED to the studio band, not fixed to the viewport. Fixed positioning was
     // correct only while the page was exactly one screen tall; on a scrolling page it would
     // float the price bar over every band below.
-    <div className="sticky bottom-0 border-t border-studio-line bg-studio/95 px-5 py-3 backdrop-blur lg:px-6">
+    <div className="sticky bottom-0 border-t border-studio-line bg-[color-mix(in_srgb,var(--color-studio-deep)_94%,transparent)] px-5 py-3 backdrop-blur lg:px-6">
       <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 max-sm:justify-end">
         {/* Hidden on phones: at 390px the name and the delivery line squeezed the price and
             the action, and both facts are already on screen -- the size in the picker just
@@ -406,7 +406,7 @@ export function OrderBar() {
             type="button"
             disabled={!has}
             onClick={() => setNoted(true)}
-            className="flex min-h-[48px] items-center justify-center rounded-lg bg-indigo px-6 text-sm font-semibold text-white transition-colors hover:bg-indigo/90 disabled:bg-line-strong disabled:text-muted"
+            className="cta"
           >
             {has ? T.order : T.needImage}
           </button>

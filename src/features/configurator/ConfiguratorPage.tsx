@@ -68,7 +68,7 @@ export function ConfiguratorPage() {
   );
 
   return (
-    <section id="dizajn" className="bg-studio">
+    <section id="dizajn" className="room flex min-h-[calc(100dvh-3.5rem)] flex-col">
       <div className="mx-auto grid max-w-[1180px] gap-6 px-5 pb-28 pt-7 lg:pb-8 lg:grid-cols-[1.15fr_1fr] lg:gap-10 lg:px-6 lg:pt-10">
         {/* ---- left: the claim, then the product ---- */}
         <div className="flex flex-col gap-4">
@@ -121,6 +121,7 @@ export function ConfiguratorPage() {
         </div>
       </div>
 
+      <div className="mt-auto" />
       <OrderBar />
     </section>
   );

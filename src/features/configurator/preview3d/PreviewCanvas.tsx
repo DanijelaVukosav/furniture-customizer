@@ -296,7 +296,9 @@ export function PreviewCanvas() {
               }}
               aria-pressed={face === i}
               className={`min-w-[84px] px-3 py-2 text-xs font-medium transition-colors ${
-                face === i ? "bg-white/90 text-ink" : "text-white/85 hover:bg-white/15"
+                face === i
+                  ? "bg-[#f4f0e8] text-[#232a42]"
+                  : "text-white/85 hover:bg-white/15"
               }`}
             >
               {T.faces[f.key]}
