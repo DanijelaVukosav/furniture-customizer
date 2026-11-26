@@ -116,7 +116,7 @@ export function createPrintedFabricMaterial(
     metalness: 0,
     sheen: 1,
     sheenColor: new THREE.Color(0xffffff),
-    sheenRoughness: 0.75,
+    sheenRoughness: 0.1,
     normalMap,
     normalScale: new THREE.Vector2(0.55, 0.55),
     side: THREE.FrontSide,

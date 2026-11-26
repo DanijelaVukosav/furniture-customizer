@@ -86,7 +86,7 @@ await page.waitForTimeout(1800);
 const afterReplace = await page.evaluate(() => ({
   inputValue: document.querySelector("input[type=file]").value,
   label: document.body.innerText.match(/calibration\.png[^\n]*/)?.[0] ?? "",
-  ready: /Zamenite sliku/.test(document.body.innerText),
+  ready: /Izaberite drugu sliku/.test(document.body.innerText),
 }));
 check(
   "replacing with the same file keeps the design in a ready state",
@@ -97,7 +97,7 @@ check(
 await page.evaluate(() => {
   const r = document.querySelectorAll("input[type=range]")[0];
   const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(r), "value");
-  d.set.call(r, "2.5");
+  d.set.call(r, "250");
   r.dispatchEvent(new Event("input", { bubbles: true }));
   r.dispatchEvent(new Event("change", { bubbles: true }));
 });
@@ -105,12 +105,13 @@ await page.waitForTimeout(800);
 
 const zoomed = await page.evaluate(() => {
   const t = document.body.innerText;
+  const nums = [...document.querySelectorAll("input[type=number]")];
   return {
-    zoomLabel: t.match(/UVEĆANJE — (\d+)%/i)?.[1] ?? null,
+    zoomLabel: nums[0]?.value ?? null,
     dpi: t.match(/(\d+) DPI/)?.[1] ?? null,
     guidance:
-      t.match(/Preporučeno uvećanje do \d+%/)?.[0] ??
-      t.match(/Slika je ispod[^\n]*/)?.[0] ??
+      t.match(/Oštro do \d+%/)?.[0] ??
+      t.match(/Već na početnom uvećanju[^\n]*/)?.[0] ??
       null,
   };
 });

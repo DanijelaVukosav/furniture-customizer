@@ -135,21 +135,21 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     // traceOutline must NOT start a new path here -- the even-odd fill needs the full
     // rectangle and the outline in ONE path, so the fill lands on the region BETWEEN them.
     traceOutline(ctx, exponent, Wcss, Hcss);
-    ctx.fillStyle = "rgba(248,247,244,0.82)";
+    ctx.fillStyle = "rgba(242,242,241,0.86)";
     ctx.fill("evenodd");
     ctx.restore();
 
     // The outline itself: dark halo under a white stroke, because colour alone cannot
     // carry contrast against arbitrary customer artwork.
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = "rgba(40,36,30,0.55)";
+    ctx.strokeStyle = "rgba(20,23,26,0.5)";
     strokeOutline(ctx, exponent, Wcss, Hcss);
     ctx.lineWidth = 1.75;
     ctx.strokeStyle = "rgba(255,255,255,0.95)";
     strokeOutline(ctx, exponent, Wcss, Hcss);
 
     if (showGuides) {
-      ctx.strokeStyle = "rgba(90,84,74,0.45)";
+      ctx.strokeStyle = "rgba(46,58,110,0.4)";
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
@@ -161,7 +161,7 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
       ctx.setLineDash([]);
     }
 
-    ctx.strokeStyle = "rgba(60,55,48,0.55)";
+    ctx.strokeStyle = "rgba(198,200,198,1)";
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, Wcss - 1, Hcss - 1);
   }, [Ap, showGuides, exponent]);
@@ -227,7 +227,7 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     >
       <canvas
         ref={canvasRef}
-        className="cursor-move touch-none rounded-sm shadow-inner"
+        className="cursor-move touch-none rounded-lg"
         style={{ touchAction: "none" }}
       />
     </div>

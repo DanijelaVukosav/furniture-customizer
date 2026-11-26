@@ -18,8 +18,10 @@ import { CushionMesh } from "./CushionMesh";
 
 /** Azimuth / polar per preset, in degrees. The BACK view is commercially important here:
  *  both faces are printed, so it is a view that sells the product. */
+const HERO = { az: 32, pol: 68 };
+
 const VIEWS = [
-  { key: "hero", az: 32, pol: 68 },
+  { key: "hero", ...HERO },
   { key: "front", az: 0, pol: 90 },
   { key: "back", az: 180, pol: 90 },
   { key: "left", az: -90, pol: 90 },
@@ -62,7 +64,20 @@ export function PreviewCanvas() {
   // fixed camera position suits exactly one SKU; a 60 cm lumbar overflows the frame that
   // flattered a 40 cm square.
   const size = Math.max(sku.widthCm, sku.heightCm) / 100;
-  const distance = (size * 1.25) / (2 * Math.tan((FOV * Math.PI) / 360));
+  const distance = (size * 1.45) / (2 * Math.tan((FOV * Math.PI) / 360));
+
+  // The Canvas camera prop wins on first mount, so the INITIAL position has to be derived
+  // from the same distance -- otherwise a 60 cm lumbar opens cropped and only reframes
+  // once something triggers the dolly.
+  const hero = (() => {
+    const az = (HERO.az * Math.PI) / 180;
+    const pol = (HERO.pol * Math.PI) / 180;
+    return [
+      distance * Math.sin(pol) * Math.sin(az),
+      distance * Math.cos(pol),
+      distance * Math.sin(pol) * Math.cos(az),
+    ] as [number, number, number];
+  })();
 
   useEffect(() => {
     const c = controls.current;
@@ -92,10 +107,13 @@ export function PreviewCanvas() {
         frameloop="demand"
         dpr={[1, 2]}
         shadows
-        camera={{ position: [0.35, 0.3, 0.9], fov: FOV }}
+        camera={{ position: hero, fov: FOV }}
         gl={{
           antialias: true,
-          alpha: false,
+          // Transparent so the CSS stage gradient shows through. A flat scene colour
+          // cannot give the soft vertical falloff that makes this read as a lit studio
+          // rather than a swatch.
+          alpha: true,
           powerPreference: "high-performance",
         }}
         onCreated={({ gl }) => {
@@ -115,7 +133,6 @@ export function PreviewCanvas() {
         aria-label={T.canvasAria}
         tabIndex={-1}
       >
-        <color attach="background" args={["#efece6"]} />
         <Studio />
         <CushionMesh />
         {/* NO ContactShadows.
@@ -147,21 +164,26 @@ export function PreviewCanvas() {
       {/* The camera is reachable only through real buttons. The canvas itself is
           role="img" and out of the tab order -- role="application" on a canvas with
           hand-rolled key handling is the pattern that fails accessibility review. */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-wrap justify-center gap-1 rounded-full bg-white/85 p-1 shadow-sm backdrop-blur">
+      {/* One scrollable row, never two: wrapping here eats a third of a 38vh phone stage. */}
+      <div
+        className="pointer-events-auto absolute inset-x-0 bottom-0 flex items-center justify-start gap-1 overflow-x-auto bg-gradient-to-t from-black/30 to-transparent px-3 pb-2 pt-6 sm:justify-center"
+        style={{ scrollbarWidth: "none" }}
+      >
         {VIEWS.map((v) => (
           <button
             key={v.key}
             type="button"
             onClick={() => goTo(v.az, v.pol)}
-            className="rounded-full px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-200"
+            className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/15 hover:text-white"
           >
             {T.views[v.key]}
           </button>
         ))}
+        <span className="mx-1 h-3.5 w-px shrink-0 bg-white/25" aria-hidden="true" />
         <button
           type="button"
           onClick={fit}
-          className="rounded-full px-3 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-200"
+          className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white/65 transition-colors hover:bg-white/15 hover:text-white"
         >
           {T.views.recenter}
         </button>

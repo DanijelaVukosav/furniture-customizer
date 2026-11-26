@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import {
   PlacementControls,
   QualityBadge,
+  Section,
   ShapePicker,
   Uploader,
 } from "./editor2d/Controls";
@@ -15,20 +16,24 @@ import { T } from "./strings";
 
 /**
  * The 3D subtree is dynamically imported with ssr: false. three.js touches `window`, and
- * beyond skipping prerender this keeps the ~200 KB three/r3f/drei chunk off every other
- * route. Next 16 requires the file holding the dynamic() call to be a client component.
+ * beyond skipping prerender this keeps the three/r3f/drei chunk off every other route.
+ * Next 16 requires the file holding the dynamic() call to be a client component.
  */
 const PreviewCanvas = dynamic(
   () => import("./preview3d/PreviewCanvas").then((m) => ({ default: m.PreviewCanvas })),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full w-full items-center justify-center text-sm text-stone-500">
-        {T.preparing}
-      </div>
-    ),
+    loading: () => <StageMessage>{T.preparing}</StageMessage>,
   },
 );
+
+function StageMessage({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex h-full items-center justify-center px-8 text-center text-sm text-white/85">
+      {children}
+    </div>
+  );
+}
 
 /** Probed ONCE and cached: the probe creates a real GL context, and repeated calls
  *  exhaust the browser's context pool and can kill the live renderer. */
@@ -47,12 +52,12 @@ function hasWebGL2(): boolean {
 }
 
 export function ConfiguratorPage() {
-  const [showGuides, setShowGuides] = useState(true);
+  const [showGuides, setShowGuides] = useState(false);
   const hasImage = useDesignStore((s) => s.image.status === "ready");
 
-  // The probe touches the DOM, so it cannot run on the server; and it is one-shot
-  // external state, not React state. getServerSnapshot returns null so the first paint
-  // shows the loading copy rather than flashing the unsupported message.
+  // The probe touches the DOM, so it cannot run on the server; and it is one-shot external
+  // state, not React state. getServerSnapshot returns null so the first paint shows the
+  // loading copy rather than flashing the unsupported message.
   const webgl = useSyncExternalStore(
     () => () => {},
     () => hasWebGL2(),
@@ -80,59 +85,67 @@ export function ConfiguratorPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const stage = (
+    <div className="stage relative h-full w-full">
+      {webgl === false ? (
+        <StageMessage>{T.noWebgl}</StageMessage>
+      ) : webgl === true ? (
+        <PreviewCanvas />
+      ) : (
+        <StageMessage>{T.preparing}</StageMessage>
+      )}
+    </div>
+  );
+
   return (
-    <main className="min-h-dvh bg-stone-100 text-stone-900">
-      <header className="border-b border-stone-200 bg-white/70 px-5 py-3 backdrop-blur">
-        <h1 className="text-lg font-semibold tracking-tight">{T.appTitle}</h1>
-        <p className="text-sm text-stone-500">{T.tagline}</p>
-      </header>
+    // Two zones, not three columns: the product holds the left, the bench holds the right.
+    // You look left and work right, which is the order the task actually happens in.
+    <main className="min-h-dvh lg:grid lg:h-dvh lg:grid-cols-[1fr_minmax(380px,34vw)] lg:overflow-hidden">
+      {/* On mobile the stage is sticky at the top -- it is the thing being bought, so it
+          stays in view while the controls scroll beneath it. */}
+      <div className="sticky top-0 z-10 h-[44svh] shadow-[0_1px_0_rgba(0,0,0,0.08)] lg:static lg:h-full lg:shadow-none">
+        {stage}
+      </div>
 
-      <div className="mx-auto grid max-w-[1500px] gap-4 p-4 lg:grid-cols-[320px_1fr_1fr]">
-        {/* controls */}
-        <aside className="order-2 space-y-5 rounded-xl border border-stone-200 bg-white p-4 shadow-sm lg:order-1">
+      <div className="flex min-h-0 flex-col border-line bg-paper lg:border-l">
+        <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line px-5 py-3.5 lg:px-6 lg:py-4">
+          <h1 className="text-[17px] font-semibold tracking-[-0.015em]">{T.appTitle}</h1>
+          <p className="text-xs text-muted">{T.tagline}</p>
+        </header>
+
+        <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-6 lg:px-6">
           <ShapePicker />
+
           <Uploader />
+
+          <Section title={T.placement} hint={hasImage ? T.placementHint : T.emptyEditor}>
+            <div className="relative">
+              <div className="h-[300px] w-full lg:h-[340px]">
+                <PrintAreaEditor showGuides={showGuides} />
+              </div>
+              {hasImage && (
+                <p className="hint mt-2 flex items-center justify-between gap-3">
+                  <span>{T.outsideCut}</span>
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={showGuides}
+                      onChange={(e) => setShowGuides(e.target.checked)}
+                      className="size-3.5 accent-indigo"
+                    />
+                    {T.guides}
+                  </label>
+                </p>
+              )}
+            </div>
+          </Section>
+
           <QualityBadge />
-          <hr className="border-stone-200" />
-          <PlacementControls />
-          <label className="flex min-h-[44px] items-center gap-2 text-sm text-stone-700">
-            <input
-              type="checkbox"
-              checked={showGuides}
-              onChange={(e) => setShowGuides(e.target.checked)}
-              className="size-4 accent-stone-700"
-            />
-            {T.guides}
-          </label>
-        </aside>
 
-        {/* 3D preview: sticky on top on mobile, because it is the thing being sold */}
-        <section className="order-1 h-[45vh] overflow-hidden rounded-xl border border-stone-200 bg-stone-50 shadow-sm lg:sticky lg:top-4 lg:order-2 lg:h-[calc(100dvh-7rem)]">
-          {webgl === false ? (
-            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-stone-600">
-              {T.noWebgl}
-            </div>
-          ) : webgl === true ? (
-            <PreviewCanvas />
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-stone-500">
-              {T.preparing}
-            </div>
-          )}
-        </section>
-
-        {/* 2D print-area editor */}
-        <section className="order-3 flex h-[45vh] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white p-4 shadow-sm lg:h-[calc(100dvh-7rem)]">
-          <div className="mb-2">
-            <h2 className="text-sm font-semibold text-stone-800">{T.placement}</h2>
-            <p className="text-xs text-stone-500">
-              {hasImage ? T.placementHint : T.emptyState}
-            </p>
+          <div className="border-t border-line pt-6">
+            <PlacementControls />
           </div>
-          <div className="min-h-0 flex-1">
-            <PrintAreaEditor showGuides={showGuides} />
-          </div>
-        </section>
+        </div>
       </div>
     </main>
   );
