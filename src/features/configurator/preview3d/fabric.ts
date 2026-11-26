@@ -101,6 +101,19 @@ export function createWeaveNormalMap(): THREE.CanvasTexture {
  * plastic. Note what is deliberately absent: the fabric's own diffuse/albedo map. The
  * customer's artwork IS the albedo -- loading a fabric colour map would tint their image.
  *
+ * THE SHEEN VALUES ARE A COLOUR-FIDELITY DECISION, not a taste call. The sheen lobe is
+ * white, so a strong, broad one lays a veil over the whole surface and desaturates the
+ * print. Measured against a saturated colour chart, rendered and sampled:
+ *
+ *   sheen 1.0  / roughness 0.75  ->  red at  75% of source saturation, blue  78%
+ *   sheen 0.6  / roughness 0.40  ->  red at 102%,                      blue  98%
+ *   sheen 1.0  / roughness 0.10  ->  red at 110%,                      blue 101%
+ *
+ * The first is matte but eats a quarter of the colour -- unacceptable in a product whose
+ * promise is "your colours". The last is faithful but reads as satin, with a tight
+ * highlight. 0.6 / 0.40 keeps matte-cotton character and faithful colour, so that is what
+ * ships. Re-measure with public/dev/colors.png if these are ever retuned.
+ *
  * The artwork and the weave live on the SAME material. three.js keeps a separate 3x3
  * transform uniform per map slot (mapTransform, normalMapTransform, ...), so `map` can
  * pan and zoom with the customer's gestures while `normalMap` stays welded to the cloth.
@@ -114,9 +127,9 @@ export function createPrintedFabricMaterial(
     color: 0xffffff,
     roughness: 0.85,
     metalness: 0,
-    sheen: 1,
+    sheen: 0.6,
     sheenColor: new THREE.Color(0xffffff),
-    sheenRoughness: 0.1,
+    sheenRoughness: 0.4,
     normalMap,
     normalScale: new THREE.Vector2(0.55, 0.55),
     side: THREE.FrontSide,

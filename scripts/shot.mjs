@@ -40,15 +40,15 @@ await page.evaluate((label) => {
 }, SIZES[sku] ?? "45 \u00d7 45");
 await page.waitForTimeout(600);
 
-await page.evaluate(async () => {
-  const res = await fetch("/dev/calibration.png");
-  const file = new File([await res.blob()], "calibration.png", { type: "image/png" });
+await page.evaluate(async (name) => {
+  const res = await fetch("/dev/" + name);
+  const file = new File([await res.blob()], name, { type: "image/png" });
   const input = document.querySelector("input[type=file]");
   const dt = new DataTransfer();
   dt.items.add(file);
   input.files = dt.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
-});
+}, process.env.IMG ?? "calibration.png");
 await page.waitForTimeout(2000);
 
 await page.evaluate((label) => {
