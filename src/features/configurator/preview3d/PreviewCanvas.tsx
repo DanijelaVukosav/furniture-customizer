@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { CameraControls, Environment, Lightformer } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 type CameraControlsImpl = ComponentRef<typeof CameraControls>;
 
@@ -18,7 +18,59 @@ import { CushionMesh } from "./CushionMesh";
 
 /** Azimuth / polar per preset, in degrees. The BACK view is commercially important here:
  *  both faces are printed, so it is a view that sells the product. */
+/**
+ * camera-controls action codes, read from camera-controls@3.1.2's source rather than
+ * guessed. Writing these as bare numbers at the call site is what previously left the
+ * wheel bound to OFFSET (8) instead of DOLLY (16) and one-finger touch bound to ZOOM (32)
+ * instead of TOUCH_ROTATE (64) -- so the preview could not be zoomed and could not be
+ * turned at all on a phone. Named constants make that class of mistake visible.
+ */
+const ACTION = {
+  NONE: 0,
+  ROTATE: 1,
+  DOLLY: 16,
+  TOUCH_ROTATE: 64,
+  TOUCH_DOLLY_ROTATE: 32768,
+} as const;
+
 const HERO = { az: 32, pol: 68 };
+
+/**
+ * Publishes the settled camera state onto the stage element.
+ *
+ * This lives INSIDE the Canvas on purpose. react-three-fiber mounts Canvas children in its
+ * own reconciler, so a ref created in the parent is still null when the parent's effects
+ * run -- attaching listeners there silently does nothing. Reading `controls` from the r3f
+ * store (populated by makeDefault) is the only timing-correct way to reach them.
+ *
+ * Written on `rest` only, so it costs nothing during a gesture.
+ */
+function CameraReporter({ target }: { target: React.RefObject<HTMLDivElement | null> }) {
+  const controls = useThree((s) => s.controls) as CameraControlsImpl | null;
+
+  useEffect(() => {
+    const el = target.current;
+    if (!controls || !el) return;
+
+    const write = () => {
+      el.dataset.cam = [
+        controls.distance.toFixed(3),
+        ((controls.azimuthAngle * 180) / Math.PI).toFixed(1),
+        ((controls.polarAngle * 180) / Math.PI).toFixed(1),
+      ].join(",");
+    };
+
+    write();
+    controls.addEventListener("rest", write);
+    controls.addEventListener("sleep", write);
+    return () => {
+      controls.removeEventListener("rest", write);
+      controls.removeEventListener("sleep", write);
+    };
+  }, [controls, target]);
+
+  return null;
+}
 
 const VIEWS = [
   { key: "hero", ...HERO },
@@ -57,6 +109,7 @@ const FOV = 32;
 
 export function PreviewCanvas() {
   const controls = useRef<CameraControlsImpl | null>(null);
+  const wrap = useRef<HTMLDivElement | null>(null);
   const skuId = useDesignStore((s) => s.skuId);
   const sku = findSku(skuId);
 
@@ -99,8 +152,15 @@ export function PreviewCanvas() {
     void controls.current?.reset(true);
   }, []);
 
+  const dolly = useCallback((factor: number) => {
+    const c = controls.current;
+    if (!c) return;
+    void c.dollyTo(c.distance * factor, true);
+  }, []);
+
+
   return (
-    <div className="relative h-full w-full">
+    <div ref={wrap} className="relative h-full w-full">
       <Canvas
         // An idle configurator renders nothing. On a phone that is the difference between
         // a warm battery and a cool one, on a page people sit on for minutes.
@@ -135,6 +195,7 @@ export function PreviewCanvas() {
       >
         <Studio />
         <CushionMesh />
+        <CameraReporter target={wrap} />
         {/* NO ContactShadows.
             It was tried and removed after seeing it render: the cushion is modelled
             standing in the XY plane with Z as thickness, so there is no floor for it to
@@ -153,17 +214,52 @@ export function PreviewCanvas() {
           maxPolarAngle={Math.PI * 0.52}
           smoothTime={0.35}
           draggingSmoothTime={0.12}
-          // Truck is disabled: a product viewer where the customer can shove the cushion
-          // off-screen is a support ticket. It also frees two-finger drag so pinch is
-          // unambiguous on touch.
-          mouseButtons={{ left: 1, middle: 0, right: 0, wheel: 8 }}
-          touches={{ one: 32, two: 512, three: 0 }}
+          // Truck stays off: a product viewer where the customer can shove the cushion
+          // off-screen is a support ticket, and removing it frees two-finger drag so pinch
+          // is unambiguous.
+          mouseButtons={{
+            left: ACTION.ROTATE,
+            middle: ACTION.DOLLY,
+            right: ACTION.NONE,
+            wheel: ACTION.DOLLY,
+          }}
+          touches={{
+            one: ACTION.TOUCH_ROTATE,
+            two: ACTION.TOUCH_DOLLY_ROTATE,
+            three: ACTION.NONE,
+          }}
         />
       </Canvas>
 
       {/* The camera is reachable only through real buttons. The canvas itself is
           role="img" and out of the tab order -- role="application" on a canvas with
           hand-rolled key handling is the pattern that fails accessibility review. */}
+      {/* Zoom as visible buttons, not only a wheel gesture. On a phone there is no wheel at
+          all, and a pinch is undiscoverable until someone tries it. */}
+      <div className="pointer-events-auto absolute right-3 top-3 flex flex-col overflow-hidden rounded-xl border border-white/25 bg-black/20 backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={() => dolly(0.75)}
+          aria-label={T.zoomIn}
+          className="flex size-10 items-center justify-center text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+        >
+          <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden="true">
+            <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </button>
+        <span className="h-px bg-white/20" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => dolly(1 / 0.75)}
+          aria-label={T.zoomOut}
+          className="flex size-10 items-center justify-center text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+        >
+          <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden="true">
+            <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+
       {/* One scrollable row, never two: wrapping here eats a third of a 38vh phone stage. */}
       <div
         className="pointer-events-auto absolute inset-x-0 bottom-0 flex items-center justify-start gap-1 overflow-x-auto bg-gradient-to-t from-black/30 to-transparent px-3 pb-2 pt-6 sm:justify-center"

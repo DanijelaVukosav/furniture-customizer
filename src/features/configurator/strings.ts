@@ -21,6 +21,8 @@ export const T = {
   uploadCta: "Izaberite sliku",
   uploadReplace: "Izaberite drugu sliku",
   uploadHint: "JPG, PNG ili WebP, do 50 MB",
+  uploadDrop: "Prevucite sliku ovde ili je izaberite",
+  uploadDropActive: "Pustite sliku",
   loading: "Obrađujemo sliku",
 
   errors: {
@@ -58,10 +60,22 @@ export const T = {
   dpiRecommend: (pct: number) => `Oštro do ${pct}% uvećanja`,
   dpiAlreadyLow: "Već na početnom uvećanju ispod je preporučenog",
 
+  summary: "Vaš jastuk",
+  price: "Cena",
+  order: "Naručite",
+  orderHint: "Pouzećem, isporuka 3–5 dana",
+  orderSoon:
+    "Poručivanje se uključuje u sledećem koraku. Dizajn je sačuvan u ovoj sesiji.",
+  needImage: "Dodajte sliku da nastavite",
+
   printArea: "Površina štampe",
   bothFaces: "Štampa se sa obe strane",
   outsideCut: "Zatamnjeno ostaje van jastuka",
   position: "Pomeraj",
+
+  zoomIn: "Približi prikaz",
+  zoomOut: "Udalji prikaz",
+  turnHint: "Prevucite da okrenete jastuk",
 
   views: {
     hero: "Ugao",

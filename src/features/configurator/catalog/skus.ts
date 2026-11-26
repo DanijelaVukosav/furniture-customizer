@@ -19,16 +19,24 @@ export interface Sku {
   widthCm: number;
   heightCm: number;
   label: string;
+  /**
+   * Whole dinars. RSD has ZERO fraction digits in CLDR, so prices are integers -- never
+   * store these as a float.
+   *
+   * OPEN (product owner): these are placeholders. Real prices, and whether price is shown
+   * during customisation at all, are a business decision.
+   */
+  priceRsd: number;
 }
 
 export const SKUS: readonly Sku[] = [
-  { id: "sq-40", shape: "square", widthCm: 40, heightCm: 40, label: "Kvadratni 40 × 40" },
-  { id: "sq-45", shape: "square", widthCm: 45, heightCm: 45, label: "Kvadratni 45 × 45" },
-  { id: "sq-50", shape: "square", widthCm: 50, heightCm: 50, label: "Kvadratni 50 × 50" },
-  { id: "lu-30x50", shape: "lumbar", widthCm: 50, heightCm: 30, label: "Lumbalni 50 × 30" },
-  { id: "lu-40x60", shape: "lumbar", widthCm: 60, heightCm: 40, label: "Lumbalni 60 × 40" },
-  { id: "rd-40", shape: "round", widthCm: 40, heightCm: 40, label: "Okrugli ⌀ 40" },
-  { id: "rd-45", shape: "round", widthCm: 45, heightCm: 45, label: "Okrugli ⌀ 45" },
+  { id: "sq-40", priceRsd: 2490, shape: "square", widthCm: 40, heightCm: 40, label: "Kvadratni 40 × 40" },
+  { id: "sq-45", priceRsd: 2790, shape: "square", widthCm: 45, heightCm: 45, label: "Kvadratni 45 × 45" },
+  { id: "sq-50", priceRsd: 3190, shape: "square", widthCm: 50, heightCm: 50, label: "Kvadratni 50 × 50" },
+  { id: "lu-30x50", priceRsd: 2890, shape: "lumbar", widthCm: 50, heightCm: 30, label: "Lumbalni 50 × 30" },
+  { id: "lu-40x60", priceRsd: 3690, shape: "lumbar", widthCm: 60, heightCm: 40, label: "Lumbalni 60 × 40" },
+  { id: "rd-40", priceRsd: 2690, shape: "round", widthCm: 40, heightCm: 40, label: "Okrugli ⌀ 40" },
+  { id: "rd-45", priceRsd: 2990, shape: "round", widthCm: 45, heightCm: 45, label: "Okrugli ⌀ 45" },
 ] as const;
 
 export const DEFAULT_SKU_ID = "sq-45";

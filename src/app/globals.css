@@ -84,13 +84,25 @@ body {
 }
 
 @layer components {
-  /* The product stage: a neutral surround, full bleed, no card chrome around it. */
+  /* The product stage: a neutral surround, full bleed, no card chrome around it.
+     A soft pool of light behind the product plus a vignette gives depth, which is what
+     makes it read as a lit set rather than a flat swatch. Deliberately NOT a floor shadow
+     -- the cushion stands in the XY plane with nothing under it, so a cast shadow would
+     promise a surface that is not there. */
   .stage {
-    background: linear-gradient(
-      170deg,
-      var(--color-stage-top) 0%,
-      var(--color-stage-bottom) 100%
-    );
+    background:
+      radial-gradient(
+        118% 92% at 50% 42%,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.14) 38%,
+        rgba(0, 0, 0, 0) 62%,
+        rgba(0, 0, 0, 0.16) 100%
+      ),
+      linear-gradient(
+        168deg,
+        var(--color-stage-top) 0%,
+        var(--color-stage-bottom) 100%
+      );
   }
 
   .field-label {

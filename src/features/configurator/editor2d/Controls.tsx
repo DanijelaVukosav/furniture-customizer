@@ -1,6 +1,14 @@
 "use client";
 
-import { useId, useRef, type ChangeEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 
 import { DPI_BLOCK, DPI_WARN, SKUS, findSku } from "../catalog/skus";
 import { EXPONENT } from "../geometry/buildCushionGeometry";
@@ -110,6 +118,19 @@ export function Uploader() {
   }
 
   const ready = image.status === "ready";
+  const [over, setOver] = useState(false);
+
+  async function take(file: File | undefined) {
+    if (!file) return;
+    setImage({ status: "loading", wi: 1, hi: 1 });
+    setImage(await loadImageFile(file));
+  }
+
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setOver(false);
+    void take(e.dataTransfer.files?.[0]);
+  }
 
   return (
     <Section title={T.upload}>
@@ -120,9 +141,54 @@ export function Uploader() {
         onChange={(e) => void handle(e)}
         className="sr-only"
       />
-      <button type="button" onClick={() => input.current?.click()} className="ctl w-full">
-        {ready ? T.uploadReplace : T.uploadCta}
-      </button>
+
+      {ready ? (
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-panel p-2.5">
+          {/* The thumbnail is the reassurance: the customer sees we have THEIR picture. */}
+          <ImageThumb />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium">{image.fileName}</p>
+            <p className="hint tabular-nums">
+              {image.wi} × {image.hi} piksela
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="ctl shrink-0 !min-h-[36px] !text-xs"
+          >
+            {T.uploadReplace}
+          </button>
+        </div>
+      ) : (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={onDrop}
+          className={`rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
+            over ? "border-indigo bg-indigo-soft" : "border-line-strong bg-panel"
+          }`}
+        >
+          <svg viewBox="0 0 24 24" className="mx-auto mb-2 size-7 text-faint" fill="none" aria-hidden="true">
+            <path d="M3 16.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M12 3v12m0-12L7.5 7.5M12 3l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <p className="text-[13px] font-medium">
+            {over ? T.uploadDropActive : T.uploadDrop}
+          </p>
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="ctl mt-3"
+          >
+            {T.uploadCta}
+          </button>
+          <p className="hint mt-2">{T.uploadHint}</p>
+        </div>
+      )}
 
       {image.status === "loading" && <p className="hint">{T.loading}</p>}
       {image.status === "error" && (
@@ -130,17 +196,43 @@ export function Uploader() {
           {T.errors[image.message ?? "decode"] ?? T.errors.decode}
         </p>
       )}
-      {ready ? (
-        <p className="hint truncate">
-          {image.fileName}
-          <span className="block tabular-nums text-faint">
-            {image.wi} × {image.hi} piksela
-          </span>
-        </p>
-      ) : (
-        <p className="hint">{T.uploadHint}</p>
-      )}
     </Section>
+  );
+}
+
+/** Shows the customer's own picture back to them, straight from the decoded canvas. */
+function ImageThumb() {
+  const canvas = useDesignStore((s) => s.image.canvas);
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    const ctx = el?.getContext("2d");
+    if (!el || !ctx || !canvas) return;
+    // Centre-crop to a square so portrait and landscape uploads both read cleanly.
+    const side = Math.min(canvas.width, canvas.height);
+    ctx.clearRect(0, 0, el.width, el.height);
+    ctx.drawImage(
+      canvas,
+      (canvas.width - side) / 2,
+      (canvas.height - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      el.width,
+      el.height,
+    );
+  }, [canvas]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={80}
+      height={80}
+      className="size-10 shrink-0 rounded-lg border border-line"
+      aria-hidden="true"
+    />
   );
 }
 
@@ -361,6 +453,60 @@ export function QualityBadge() {
       <p className="text-xs leading-relaxed text-muted">
         {T.printArea} {panel}, {T.bothFaces.toLowerCase()}
       </p>
+    </div>
+  );
+}
+
+
+const dinars = new Intl.NumberFormat("sr-Latn-RS", {
+  style: "currency",
+  currency: "RSD",
+  maximumFractionDigits: 0,
+});
+
+/**
+ * The closing step: what you are getting, what it costs, and the way forward.
+ *
+ * Sticky at the foot of the panel so the price and the action stay reachable however far
+ * the customer has scrolled -- on a phone that is the difference between a tool and a shop.
+ * The button is honest about where the flow currently ends rather than pretending to take
+ * an order it cannot yet place.
+ */
+export function OrderSummary() {
+  const skuId = useDesignStore((s) => s.skuId);
+  const has = useDesignStore((s) => s.image.status === "ready");
+  const [noted, setNoted] = useState(false);
+
+  const sku = findSku(skuId);
+
+  return (
+    // Fixed to the viewport on phones, where the panel has no bounded height for sticky to
+    // latch onto; sticky inside the scrollport on desktop, where it does.
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 px-5 py-3.5 backdrop-blur lg:sticky lg:-mx-6 lg:mt-2 lg:px-6">
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold">{sku.label}</p>
+          <p className="hint">{T.orderHint}</p>
+        </div>
+        <p className="shrink-0 text-lg font-semibold tabular-nums tracking-[-0.02em]">
+          {dinars.format(sku.priceRsd)}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        disabled={!has}
+        onClick={() => setNoted(true)}
+        className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-indigo text-sm font-semibold text-white transition-colors hover:bg-indigo/90 disabled:bg-line-strong disabled:text-muted"
+      >
+        {has ? T.order : T.needImage}
+      </button>
+
+      {noted && (
+        <p className="hint mt-2" role="status">
+          {T.orderSoon}
+        </p>
+      )}
     </div>
   );
 }

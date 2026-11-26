@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 
 import {
+  OrderSummary,
   PlacementControls,
   QualityBadge,
   Section,
@@ -113,7 +114,7 @@ export function ConfiguratorPage() {
           <p className="text-xs text-muted">{T.tagline}</p>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-6 lg:px-6">
+        <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 pb-40 pt-6 lg:px-6 lg:pb-4">
           <ShapePicker />
 
           <Uploader />
@@ -145,6 +146,8 @@ export function ConfiguratorPage() {
           <div className="border-t border-line pt-6">
             <PlacementControls />
           </div>
+
+          <OrderSummary />
         </div>
       </div>
     </main>

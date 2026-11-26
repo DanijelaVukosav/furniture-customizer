@@ -27,7 +27,8 @@
     "verify:transform": "python3 docs/reference/transform_reference.py",
     "guard:react": "pnpm ls react --depth 0",
     "verify": "pnpm typecheck && pnpm lint && pnpm check:boundaries && pnpm test",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:camera": "node scripts/smoke-camera.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",
