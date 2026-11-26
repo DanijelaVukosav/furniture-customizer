@@ -41,6 +41,39 @@ export const SKUS: readonly Sku[] = [
 
 export const DEFAULT_SKU_ID = "sq-45";
 
+/**
+ * Shapes, each with its sizes.
+ *
+ * The flat seven-chip grid asked two questions at once and showed four canvases carrying no
+ * new information: every square SKU renders at aspect 1.0, so cover-fit crops the artwork
+ * identically in all three, and the same is true of both round sizes. Splitting shape from
+ * size reduces the first decision to three genuinely different pictures, and lets price sit
+ * beside size, which is the axis price actually varies on.
+ */
+export interface ShapeFamily {
+  shape: CushionShape;
+  skus: Sku[];
+}
+
+export const FAMILIES: readonly ShapeFamily[] = (() => {
+  const order: CushionShape[] = ["square", "lumbar", "round", "rectangular"];
+  return order
+    .map((shape) => ({ shape, skus: SKUS.filter((s) => s.shape === shape) }))
+    .filter((f) => f.skus.length > 0);
+})();
+
+export const familyOf = (sku: Sku): ShapeFamily =>
+  FAMILIES.find((f) => f.shape === sku.shape) ?? FAMILIES[0];
+
+/** The cheapest SKU, for the "from X" line. */
+export const priceFloor = (): number => Math.min(...SKUS.map((s) => s.priceRsd));
+
+export const dinars = new Intl.NumberFormat("sr-Latn-RS", {
+  style: "currency",
+  currency: "RSD",
+  maximumFractionDigits: 0,
+});
+
 export const findSku = (id: string): Sku =>
   SKUS.find((s) => s.id === id) ?? SKUS.find((s) => s.id === DEFAULT_SKU_ID) ?? SKUS[0];
 

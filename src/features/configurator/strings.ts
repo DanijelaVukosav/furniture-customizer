@@ -1,28 +1,39 @@
 /**
  * Serbian (Latin) UI copy, centralised.
  *
- * Plain object rather than next-intl messages for now: it keeps every user-visible string
- * in one place, so adopting next-intl later is mechanical (object -> sr-Cyrl.json, plus
- * the build-time transliteration to sr-Latn).
- *
- * Written in sentence case throughout. Labels are nouns the customer would use, not
- * system vocabulary, and nothing is strung together with middle dots -- each line does one
- * job. Serbian runs 15-25% longer than English, so no component may assume a fixed width.
+ * Sentence case throughout. Labels are the nouns a customer would use, not system
+ * vocabulary, and nothing is strung together with middle dots. Serbian runs 15-25% longer
+ * than English, so no component may assume a fixed width.
  * Diacritic check string: "Džordž Đurđević šeta žutu ćurku".
  */
 export const T = {
   appTitle: "Jastuci po želji",
-  tagline: "Vaša slika, odštampana na tkanini",
 
-  shape: "Oblik i veličina",
+  nav: {
+    design: "Napravite svoj",
+    shapes: "Oblici",
+    sizes: "Veličine i cene",
+  },
+
+  // ---- studio band ----
+  heroLine: "Vaša slika, odštampana na jastuku",
+  priceFrom: (rsd: string) => `Od ${rsd}`,
+  delivery: "Pouzećem, isporuka 3–5 dana",
+
+  shape: "Oblik",
+  size: "Veličina",
   shapeHint: "Dizajn ostaje isti kada promenite veličinu",
+  shapes: {
+    square: "Kvadratni",
+    rectangular: "Pravougaoni",
+    lumbar: "Lumbalni",
+    round: "Okrugli",
+  } as Record<string, string>,
 
-  upload: "Vaša slika",
-  uploadCta: "Izaberite sliku",
-  uploadReplace: "Izaberite drugu sliku",
+  uploadCta: "Stavite svoju sliku",
+  uploadReplace: "Druga slika",
+  uploadReplaceWarn: "Nova slika poništava trenutni raspored",
   uploadHint: "JPG, PNG ili WebP, do 50 MB",
-  uploadDrop: "Prevucite sliku ovde ili je izaberite",
-  uploadDropActive: "Pustite sliku",
   loading: "Obrađujemo sliku",
 
   errors: {
@@ -32,66 +43,45 @@ export const T = {
     decode: "Ovu sliku ne možemo da otvorimo. Pokušajte sa drugom.",
   } as Record<string, string>,
 
-  placement: "Raspored",
-  placementHint: "Prevucite sliku da je pomerite",
-  emptyEditor: "Ovde ćete rasporediti sliku",
-
+  dragHint: "Prevucite sliku da je pomerite",
   zoom: "Uvećanje",
+  rotate90: "Okrenite za 90°",
+  reset: "Vratite na početak",
+
+  advanced: "Precizno podešavanje",
   rotation: "Rotacija",
-  move: "Pomeranje",
-  moveUp: "Pomeri gore",
-  moveDown: "Pomeri dole",
-  moveLeft: "Pomeri levo",
-  moveRight: "Pomeri desno",
-  nudgeHint: "Strelicama po 1 mm, uz Shift po 10 mm",
+  flipH: "Obrnite levo-desno",
+  nudgeHint: "Strelicama pomerate po 1 mm, uz Shift po 10 mm",
 
-  flipH: "Obrni levo-desno",
-  flipV: "Obrni gore-dole",
-  rotateLeft: "Rotiraj za 90° ulevo",
-  rotateRight: "Rotiraj za 90° udesno",
-  center: "Centriraj",
-  reset: "Vrati na početak",
-  guides: "Prikaži ose",
+  sharpGood: "Oštra štampa",
+  sharpWarn: "Štampa je zadovoljavajuća",
+  sharpLow: "Slika je premala za ovu veličinu",
+  sharpLimit: "granica oštrine",
 
-  quality: "Kvalitet štampe",
-  dpiGood: "Oštra štampa",
-  dpiWarn: "Štampa je zadovoljavajuća",
-  dpiLow: "Slika je premala za ovu veličinu",
-  dpiRecommend: (pct: number) => `Oštro do ${pct}% uvećanja`,
-  dpiAlreadyLow: "Već na početnom uvećanju ispod je preporučenog",
+  bothFaces: "Štampa se sa obe strane",
+  faces: { front: "Lice", back: "Poleđina" },
+  zoomIn: "Približite prikaz",
+  zoomOut: "Udaljite prikaz",
+  recenter: "Vratite pogled",
 
-  summary: "Vaš jastuk",
-  price: "Cena",
   order: "Naručite",
-  orderHint: "Pouzećem, isporuka 3–5 dana",
+  needImage: "Dodajte sliku da nastavite",
   orderSoon:
     "Poručivanje se uključuje u sledećem koraku. Dizajn je sačuvan u ovoj sesiji.",
-  needImage: "Dodajte sliku da nastavite",
 
+  // ---- shelf band ----
+  shelfTitle: "Koji oblik pristaje vašoj slici",
+  shelfLead:
+    "Svaki oblik drugačije kadrira istu sliku, jer ima svoju površinu štampe.",
+  shelfEmpty: "Dodajte sliku i videćete je u sva tri oblika",
+  pickThis: "Izaberite",
+  picked: "Izabrano",
   printArea: "Površina štampe",
-  bothFaces: "Štampa se sa obe strane",
-  outsideCut: "Zatamnjeno ostaje van jastuka",
-  position: "Pomeraj",
 
-  zoomIn: "Približi prikaz",
-  zoomOut: "Udalji prikaz",
-  turnHint: "Prevucite da okrenete jastuk",
-
-  views: {
-    hero: "Ugao",
-    front: "Napred",
-    back: "Nazad",
-    left: "Levo",
-    right: "Desno",
-    top: "Odozgo",
-    recenter: "Vrati pogled",
-  },
-
+  // ---- misc ----
   canvasAria: "Trodimenzionalni prikaz jastuka sa vašom slikom",
   editorAria: "Uređivač položaja slike",
   preparing: "Pripremamo prikaz",
   noWebgl:
     "Ovaj pregledač ne može da prikaže 3D. Sliku i dalje možete da rasporedite, samo bez prostornog prikaza.",
-
-  emptyState: "Dodajte sliku da vidite jastuk",
 } as const;

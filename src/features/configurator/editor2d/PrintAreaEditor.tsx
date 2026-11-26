@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { useGesture } from "@use-gesture/react";
 
 import { aspect } from "@/lib/print-transform";
 
 import { findSku } from "../catalog/skus";
+import { loadImageFile } from "../upload/loadImage";
 import { drawArtwork, traceSuperellipse } from "./canvasDraw";
 import { EXPONENT } from "../geometry/buildCushionGeometry";
 import { useDesignStore } from "../store/useDesignStore";
@@ -43,12 +44,22 @@ function strokeOutline(
   ctx.stroke();
 }
 
-export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
+export function PrintAreaEditor() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const printArea = useDesignStore((s) => s.printArea);
   const skuId = useDesignStore((s) => s.skuId);
+  const status = useDesignStore((s) => s.image.status);
+  const message = useDesignStore((s) => s.image.message);
+  const setImage = useDesignStore((s) => s.setImage);
+  const fileInput = useRef<HTMLInputElement | null>(null);
+
+  const [over, setOver] = useState(false);
+  // The centre axes are drawn while a drag is in flight and for a beat afterwards. They
+  // matter at exactly one moment -- while you are aligning something -- so asking the
+  // customer to predict that moment with a checkbox was a control doing no work.
+  const [dragging, setDragging] = useState(false);
   const exponent = EXPONENT[findSku(skuId).shape];
   const Ap = aspect(printArea);
 
@@ -114,7 +125,7 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     ctx.strokeStyle = "rgba(255,255,255,0.95)";
     strokeOutline(ctx, exponent, Wcss, Hcss);
 
-    if (showGuides) {
+    if (dragging) {
       ctx.strokeStyle = "rgba(46,58,110,0.4)";
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 5]);
@@ -130,10 +141,42 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     ctx.strokeStyle = "rgba(198,200,198,1)";
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, Wcss - 1, Hcss - 1);
-  }, [Ap, showGuides, exponent, printArea]);
+  }, [Ap, dragging, exponent, printArea]);
+
+  /**
+   * Publishes the committed design onto the editor element.
+   *
+   * Assertions about "the image moved" or "the warning fired" should read the design, not
+   * scrape display copy -- copy is meant to change, and tests coupled to it break on every
+   * wording pass while telling you nothing about behaviour.
+   */
+  const publish = useCallback(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const { record, derived, image } = useDesignStore.getState();
+    el.dataset.design = JSON.stringify({
+      ready: image.status === "ready",
+      zoom: +record.zoom.toFixed(4),
+      panU: +record.panU.toFixed(4),
+      panV: +record.panV.toFixed(4),
+      deg: Math.round(record.thetaDeg),
+      flipH: record.flipH,
+      dpi: Math.round(derived.dpi),
+    });
+  }, []);
 
   // Redraw on any committed change, imperatively, without re-rendering React.
-  useEffect(() => useDesignStore.subscribe(draw), [draw]);
+  useEffect(
+    () =>
+      useDesignStore.subscribe(() => {
+        draw();
+        publish();
+      }),
+    [draw, publish],
+  );
+  useEffect(() => {
+    publish();
+  }, [publish]);
   useEffect(() => {
     draw();
   }, [draw]);
@@ -148,8 +191,10 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
 
   useGesture(
     {
-      onDrag: ({ delta: [dx, dy], event }) => {
+      onDrag: ({ delta: [dx, dy], first, last, event }) => {
         event.preventDefault();
+        if (first) setDragging(true);
+        if (last) window.setTimeout(() => setDragging(false), 450);
         const canvas = canvasRef.current;
         if (!canvas) return;
         const Wcss = canvas.clientWidth;
@@ -184,18 +229,100 @@ export function PrintAreaEditor({ showGuides }: { showGuides: boolean }) {
     },
   );
 
+  async function take(file: File | undefined) {
+    if (!file) return;
+    setImage({ status: "loading", wi: 1, hi: 1 });
+    setImage(await loadImageFile(file));
+  }
+
+  async function onPick(e: ChangeEvent<HTMLInputElement>) {
+    const el = e.target;
+    try {
+      await take(el.files?.[0]);
+    } finally {
+      // A file input fires `change` only when the SELECTION changes, so without this,
+      // re-picking the same file does nothing.
+      el.value = "";
+    }
+  }
+
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setOver(false);
+    void take(e.dataTransfer.files?.[0]);
+  }
+
+  const ready = status === "ready";
+
   return (
     <div
       ref={wrapRef}
-      className="flex h-full w-full items-center justify-center"
+      className={`relative flex h-full w-full items-center justify-center rounded-[3px] transition-colors ${
+        over ? "bg-indigo-soft" : ""
+      }`}
       role="group"
       aria-roledescription={T.editorAria}
+      tabIndex={0}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={onDrop}
+      // Arrow keys are scoped to THIS element rather than bound on window. The previous
+      // version preventDefault-ed ArrowUp/ArrowDown globally whenever focus was outside an
+      // input, which silently killed keyboard page scrolling the moment the page grew
+      // taller than one screen.
+      onKeyDown={(e) => {
+        if (!ready) return;
+        const step = e.shiftKey ? 10 : 1;
+        const map: Record<string, [number, number]> = {
+          ArrowUp: [0, step],
+          ArrowDown: [0, -step],
+          ArrowLeft: [-step, 0],
+          ArrowRight: [step, 0],
+        };
+        const d = map[e.key];
+        if (!d) return;
+        e.preventDefault();
+        useDesignStore.getState().nudgeMm(d[0], d[1]);
+      }}
     >
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => void onPick(e)}
+        className="sr-only"
+      />
+
       <canvas
         ref={canvasRef}
         className="cursor-move touch-none rounded-lg"
-        style={{ touchAction: "none" }}
+        style={{ touchAction: "none", visibility: ready ? "visible" : "hidden" }}
       />
+
+      {!ready && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            className="ctl"
+          >
+            {T.uploadCta}
+          </button>
+          {status === "loading" ? (
+            <p className="hint">{T.loading}</p>
+          ) : status === "error" ? (
+            <p className="max-w-[26ch] text-xs leading-relaxed text-madder">
+              {T.errors[message ?? "decode"] ?? T.errors.decode}
+            </p>
+          ) : (
+            <p className="hint">{T.uploadHint}</p>
+          )}
+        </div>
+      )}
+
     </div>
   );
 }

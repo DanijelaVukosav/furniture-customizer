@@ -32,13 +32,14 @@ const SIZES = {
   "rd-45": "45 \u00d7 45",
 };
 await page.evaluate((label) => {
-  const btn = [...document.querySelectorAll("button")].find(
-    (b) => b.textContent.trim() === label,
-  );
-  if (!btn) throw new Error("no shape chip labelled " + label);
-  btn.click();
-}, SIZES[sku] ?? "45 \u00d7 45");
-await page.waitForTimeout(600);
+  // Shape and size are now two controls: pick the shape family, then the size.
+  const [shape, size] = label.split("|");
+  const byText = (txt) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent.includes(txt));
+  byText(shape)?.click();
+  setTimeout(() => byText(size)?.click(), 150);
+}, SIZES[sku] ?? "Kvadratni|45 \u00d7 45 cm");
+await page.waitForTimeout(800);
 
 await page.evaluate(async (name) => {
   const res = await fetch("/dev/" + name);
@@ -59,12 +60,7 @@ await page.evaluate((label) => {
 await page.waitForTimeout(1800);
 
 if (process.env.SCROLL) {
-  await page.evaluate((y) => {
-    const panel = [...document.querySelectorAll("div")].find(
-      (d) => d.scrollHeight > d.clientHeight + 40 && d.clientHeight > 300,
-    );
-    if (panel) panel.scrollTop = Number(y);
-  }, process.env.SCROLL);
+  await page.evaluate((y) => window.scrollTo(0, Number(y)), process.env.SCROLL);
   await page.waitForTimeout(400);
 }
 

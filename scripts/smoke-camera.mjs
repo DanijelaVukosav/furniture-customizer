@@ -58,7 +58,7 @@ const settle = (page) => page.waitForTimeout(1400);
 
   // the zoom buttons must work too
   const d0 = (await readCam(page)).dist;
-  await page.getByLabel("Udalji prikaz").click();
+  await page.getByLabel("Udaljite prikaz").click();
   await settle(page);
   const d1 = (await readCam(page)).dist;
   check("zoom-out button works", d1 > d0 + 0.01, `${d0} -> ${d1}`);

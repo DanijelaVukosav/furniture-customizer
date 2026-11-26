@@ -8,6 +8,8 @@
 export const CONFIGURATOR_FEATURE = "configurator" as const;
 
 export { ConfiguratorPage } from "./ConfiguratorPage";
+export { ShapeShelf } from "./ShapeShelf";
+export { SiteHeader } from "./SiteHeader";
 export { SKUS, findSku, type Sku } from "./catalog/skus";
 export {
   EXPONENT,

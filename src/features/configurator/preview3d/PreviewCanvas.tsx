@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { CameraControls, Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -72,14 +72,19 @@ function CameraReporter({ target }: { target: React.RefObject<HTMLDivElement | n
   return null;
 }
 
-const VIEWS = [
-  { key: "hero", ...HERO },
-  { key: "front", az: 0, pol: 90 },
-  { key: "back", az: 180, pol: 90 },
-  { key: "left", az: -90, pol: 90 },
-  { key: "right", az: 90, pol: 90 },
-  { key: "top", az: 0, pol: 12 },
-] as const;
+/**
+ * Two views, not six.
+ *
+ * The commercial view is the pair of printed faces -- both sides carry the artwork -- and
+ * the geometry defaults to a knife edge (gussetRatio 0), so left, right and top showed an
+ * edge-on sliver with almost no print on it. With minPolarAngle clamped at 0.35 the "top"
+ * view was barely a top view at all. Letting the customer watch their photograph swing
+ * round onto the back is worth more than four dead angles.
+ */
+const FACES = [
+  { key: "front" as const, az: HERO.az, pol: HERO.pol },
+  { key: "back" as const, az: HERO.az + 180, pol: HERO.pol },
+];
 
 function Studio() {
   return (
@@ -110,6 +115,7 @@ const FOV = 32;
 export function PreviewCanvas() {
   const controls = useRef<CameraControlsImpl | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
+  const [face, setFace] = useState(0);
   const skuId = useDesignStore((s) => s.skuId);
   const sku = findSku(skuId);
 
@@ -258,32 +264,47 @@ export function PreviewCanvas() {
             <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
           </svg>
         </button>
-      </div>
-
-      {/* One scrollable row, never two: wrapping here eats a third of a 38vh phone stage. */}
-      <div
-        className="pointer-events-auto absolute inset-x-0 bottom-0 flex items-center justify-start gap-1 overflow-x-auto bg-gradient-to-t from-black/30 to-transparent px-3 pb-2 pt-6 sm:justify-center"
-        style={{ scrollbarWidth: "none" }}
-      >
-        {VIEWS.map((v) => (
-          <button
-            key={v.key}
-            type="button"
-            onClick={() => goTo(v.az, v.pol)}
-            className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/15 hover:text-white"
-          >
-            {T.views[v.key]}
-          </button>
-        ))}
-        <span className="mx-1 h-3.5 w-px shrink-0 bg-white/25" aria-hidden="true" />
+        <span className="h-px bg-white/20" aria-hidden="true" />
         <button
           type="button"
-          onClick={fit}
-          className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white/65 transition-colors hover:bg-white/15 hover:text-white"
+          onClick={() => {
+            setFace(0);
+            fit();
+          }}
+          aria-label={T.recenter}
+          className="flex size-10 items-center justify-center text-white/70 transition-colors hover:bg-white/15 hover:text-white"
         >
-          {T.views.recenter}
+          <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
         </button>
       </div>
+
+      {/* Two faces as a segmented pair. Both sides are printed, so this is the control that
+          demonstrates it -- which is why the caption beside it can be a fact instead of a
+          claim. */}
+      <div className="pointer-events-auto absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black/25 to-transparent px-3 pb-3 pt-8">
+        <div className="flex overflow-hidden rounded-lg border border-white/25 bg-black/20 backdrop-blur-sm">
+          {FACES.map((f, i) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => {
+                setFace(i);
+                goTo(f.az, f.pol);
+              }}
+              aria-pressed={face === i}
+              className={`min-w-[84px] px-3 py-2 text-xs font-medium transition-colors ${
+                face === i ? "bg-white/90 text-ink" : "text-white/85 hover:bg-white/15"
+              }`}
+            >
+              {T.faces[f.key]}
+            </button>
+          ))}
+        </div>
+      </div>
+
     </div>
   );
 }

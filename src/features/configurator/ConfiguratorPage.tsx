@@ -1,24 +1,28 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 
 import {
-  OrderSummary,
-  PlacementControls,
-  QualityBadge,
-  Section,
-  ShapePicker,
-  Uploader,
+  OrderBar,
+  PlacementActions,
+  ShapeAndSize,
+  Sharpness,
+  ZoomRow,
 } from "./editor2d/Controls";
 import { PrintAreaEditor } from "./editor2d/PrintAreaEditor";
+import { ReplaceImage } from "./editor2d/Controls";
+import { dinars, priceFloor } from "./catalog/skus";
 import { useDesignStore } from "./store/useDesignStore";
 import { T } from "./strings";
 
 /**
- * The 3D subtree is dynamically imported with ssr: false. three.js touches `window`, and
- * beyond skipping prerender this keeps the three/r3f/drei chunk off every other route.
- * Next 16 requires the file holding the dynamic() call to be a client component.
+ * The studio band.
+ *
+ * It is a BAND in a normally scrolling document, not the whole viewport. The previous
+ * version locked `lg:h-dvh lg:overflow-hidden` on <main>, which meant the page physically
+ * could not say anything beyond the tool -- no room for the shelf below it, and a nested
+ * scroll container where the page's own scroll belonged.
  */
 const PreviewCanvas = dynamic(
   () => import("./preview3d/PreviewCanvas").then((m) => ({ default: m.PreviewCanvas })),
@@ -53,103 +57,71 @@ function hasWebGL2(): boolean {
 }
 
 export function ConfiguratorPage() {
-  const [showGuides, setShowGuides] = useState(false);
   const hasImage = useDesignStore((s) => s.image.status === "ready");
 
   // The probe touches the DOM, so it cannot run on the server; and it is one-shot external
-  // state, not React state. getServerSnapshot returns null so the first paint shows the
-  // loading copy rather than flashing the unsupported message.
+  // state, not React state.
   const webgl = useSyncExternalStore(
     () => () => {},
     () => hasWebGL2(),
     () => null,
   );
 
-  // Arrow-key nudging, scoped to the page. 1 mm, Shift = 10 mm.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
-      const step = e.shiftKey ? 10 : 1;
-      const map: Record<string, [number, number]> = {
-        ArrowUp: [0, step],
-        ArrowDown: [0, -step],
-        ArrowLeft: [-step, 0],
-        ArrowRight: [step, 0],
-      };
-      const d = map[e.key];
-      if (!d) return;
-      e.preventDefault();
-      useDesignStore.getState().nudgeMm(d[0], d[1]);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const stage = (
-    <div className="stage relative h-full w-full">
-      {webgl === false ? (
-        <StageMessage>{T.noWebgl}</StageMessage>
-      ) : webgl === true ? (
-        <PreviewCanvas />
-      ) : (
-        <StageMessage>{T.preparing}</StageMessage>
-      )}
-    </div>
-  );
-
   return (
-    // Two zones, not three columns: the product holds the left, the bench holds the right.
-    // You look left and work right, which is the order the task actually happens in.
-    <main className="min-h-dvh lg:grid lg:h-dvh lg:grid-cols-[1fr_minmax(380px,34vw)] lg:overflow-hidden">
-      {/* On mobile the stage is sticky at the top -- it is the thing being bought, so it
-          stays in view while the controls scroll beneath it. */}
-      <div className="sticky top-0 z-10 h-[44svh] shadow-[0_1px_0_rgba(0,0,0,0.08)] lg:static lg:h-full lg:shadow-none">
-        {stage}
-      </div>
-
-      <div className="flex min-h-0 flex-col border-line bg-paper lg:border-l">
-        <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line px-5 py-3.5 lg:px-6 lg:py-4">
-          <h1 className="t-display text-[1.35rem] leading-none">{T.appTitle}</h1>
-          <p className="text-xs text-muted">{T.tagline}</p>
-        </header>
-
-        <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 pb-40 pt-6 lg:px-6 lg:pb-4">
-          <ShapePicker />
-
-          <Uploader />
-
-          <Section title={T.placement} hint={hasImage ? T.placementHint : T.emptyEditor}>
-            <div className="relative">
-              <div className="h-[300px] w-full lg:h-[340px]">
-                <PrintAreaEditor showGuides={showGuides} />
-              </div>
-              {hasImage && (
-                <p className="hint mt-2 flex items-center justify-between gap-3">
-                  <span>{T.outsideCut}</span>
-                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={showGuides}
-                      onChange={(e) => setShowGuides(e.target.checked)}
-                      className="size-3.5 accent-indigo"
-                    />
-                    {T.guides}
-                  </label>
-                </p>
-              )}
-            </div>
-          </Section>
-
-          <QualityBadge />
-
-          <div className="border-t border-line pt-6">
-            <PlacementControls />
+    <section id="dizajn" className="bg-studio">
+      <div className="mx-auto grid max-w-[1180px] gap-6 px-5 pb-28 pt-7 lg:pb-8 lg:grid-cols-[1.15fr_1fr] lg:gap-10 lg:px-6 lg:pt-10">
+        {/* ---- left: the claim, then the product ---- */}
+        <div className="flex flex-col gap-4">
+          <div>
+            <h1 className="t-display text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.1]">
+              {T.heroLine}
+            </h1>
+            <p className="mt-1.5 text-sm text-muted">
+              {T.priceFrom(dinars.format(priceFloor()))}
+            </p>
+            <p className="hint mt-0.5">{T.delivery}</p>
           </div>
 
-          <OrderSummary />
+          <div className="stage aperture relative h-[42svh] overflow-hidden lg:h-[clamp(360px,52vh,560px)]">
+            {webgl === false ? (
+              <StageMessage>{T.noWebgl}</StageMessage>
+            ) : webgl === true ? (
+              <PreviewCanvas />
+            ) : (
+              <StageMessage>{T.preparing}</StageMessage>
+            )}
+          </div>
+
+          {/* A fact the control beside it demonstrates, rather than a claim in its own band. */}
+          <p className="hint">{T.bothFaces}</p>
+        </div>
+
+        {/* ---- right: the bench ---- */}
+        <div className="flex flex-col gap-6 lg:pt-[4.5rem]">
+          <ShapeAndSize />
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="ctl-label">{hasImage ? T.dragHint : T.uploadCta}</span>
+              <div className="flex items-baseline gap-3">
+                <Sharpness />
+                <ReplaceImage />
+              </div>
+            </div>
+            {/* The editor IS the drop target: a dashed box stacked above a canvas that is
+                already the right shape, aspect and position was a second rectangle doing
+                the first one's job. */}
+            <div className="h-[clamp(240px,34vh,340px)] w-full">
+              <PrintAreaEditor />
+            </div>
+          </div>
+
+          <ZoomRow />
+          <PlacementActions />
         </div>
       </div>
-    </main>
+
+      <OrderBar />
+    </section>
   );
 }

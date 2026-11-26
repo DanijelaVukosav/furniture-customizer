@@ -52,6 +52,9 @@ const uploadSameFile = (name) =>
 await uploadSameFile("calibration.png");
 await page.waitForTimeout(1800);
 
+const readDesign = () =>
+  page.evaluate(() => JSON.parse(document.querySelector("[data-design]").dataset.design));
+
 const first = await page.evaluate(() => {
   const r = document.querySelectorAll("input[type=range]")[0];
   return {
@@ -59,10 +62,10 @@ const first = await page.evaluate(() => {
     min: r.min,
     max: r.max,
     disabled: r.disabled,
-    label: document.body.innerText.includes("calibration.png"),
   };
 });
-check("artwork loaded", first.label);
+const d0 = await readDesign();
+check("artwork loaded", d0.ready === true, JSON.stringify(d0));
 check(
   "file input value cleared after pick (so the same file can be re-chosen)",
   first.inputValue === "",
@@ -70,7 +73,7 @@ check(
 );
 check(
   "zoom slider has usable travel",
-  !first.disabled && Number(first.max) - Number(first.min) > 0.5,
+  !first.disabled && Number(first.max) / Number(first.min) >= 3,
   `min=${first.min} max=${first.max}`,
 );
 
@@ -78,50 +81,37 @@ check(
 await page.evaluate(() => {
   window.__epochBefore = null;
 });
-const beforeEpoch = await page.evaluate(
-  () => document.body.innerText.match(/calibration\.png[^\n]*/)?.[0] ?? "",
-);
+
 await uploadSameFile("calibration.png");
 await page.waitForTimeout(1800);
-const afterReplace = await page.evaluate(() => ({
-  inputValue: document.querySelector("input[type=file]").value,
-  label: document.body.innerText.match(/calibration\.png[^\n]*/)?.[0] ?? "",
-  ready: /Izaberite drugu sliku/.test(document.body.innerText),
-}));
+const afterReplace = await readDesign();
 check(
   "replacing with the same file keeps the design in a ready state",
-  afterReplace.ready && afterReplace.label === beforeEpoch,
+  afterReplace.ready === true,
+  JSON.stringify(afterReplace),
 );
 
 // Drive the zoom slider for real.
 await page.evaluate(() => {
   const r = document.querySelectorAll("input[type=range]")[0];
   const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(r), "value");
-  d.set.call(r, "250");
+  d.set.call(r, "2.5");
   r.dispatchEvent(new Event("input", { bubbles: true }));
   r.dispatchEvent(new Event("change", { bubbles: true }));
 });
 await page.waitForTimeout(800);
 
-const zoomed = await page.evaluate(() => {
-  const t = document.body.innerText;
-  const nums = [...document.querySelectorAll("input[type=number]")];
-  return {
-    zoomLabel: nums[0]?.value ?? null,
-    dpi: t.match(/(\d+) DPI/)?.[1] ?? null,
-    guidance:
-      t.match(/Oštro do \d+%/)?.[0] ??
-      t.match(/Već na početnom uvećanju[^\n]*/)?.[0] ??
-      null,
-  };
-});
-check("zoom actually changes", zoomed.zoomLabel === "250", `${zoomed.zoomLabel}%`);
+const zoomed = await readDesign();
+const guidance = await page.evaluate(() =>
+  /premala za ovu veličinu|zadovoljavajuća|Oštra štampa/.test(document.body.innerText),
+);
+check("zoom actually changes", Math.abs(zoomed.zoom - 2.5) < 0.02, `zoom ${zoomed.zoom}`);
 check(
   "DPI falls as zoom rises (the warning is live, not a block)",
-  Number(zoomed.dpi) > 0 && Number(zoomed.dpi) < 90,
-  `${zoomed.dpi} DPI`,
+  zoomed.dpi > 0 && zoomed.dpi < d0.dpi,
+  `${d0.dpi} -> ${zoomed.dpi} DPI`,
 );
-check("quality guidance is shown", zoomed.guidance !== null, zoomed.guidance ?? "");
+check("sharpness verdict is shown in words", guidance);
 
 await page.screenshot({ path: "smoke.png" });
 await browser.close();

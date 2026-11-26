@@ -21,7 +21,13 @@
 
   /* The product stage stays NEUTRAL. This is the one surface where the customer judges
      their own colours, and a warm surround would bias that judgement -- the same reason
-     print shops proof against neutral grey. The warmth lives everywhere else. */
+     print shops proof against neutral grey. The warmth lives everywhere else.
+     --color-studio carries that neutrality out to the whole band around the canvas: a warm
+     panel sitting one pixel from a grey stage reads as a mismatch, whereas a neutral band
+     reads as an aperture cut into a warm page. The temperature contrast between the bands
+     IS the structure. */
+  --color-studio: #e9ebe9;
+  --color-studio-line: #d6d9d6;
   --color-stage-top: #c6cac8;
   --color-stage-bottom: #969c99;
 
@@ -149,6 +155,13 @@ body {
   }
 
   /* One control surface, reused. Buttons differ by state, not by inventing new shapes. */
+  /* Radius encodes affordance: things you PRESS are 8px, surfaces that HOLD content are
+     3px, because they are apertures rather than buttons. One radius on everything is the
+     card-kit default and tells the eye nothing. */
+  .aperture {
+    border-radius: 3px;
+  }
+
   .ctl {
     display: inline-flex;
     align-items: center;
@@ -157,7 +170,7 @@ body {
     min-height: 44px;
     padding: 0 0.75rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--color-panel);
     color: var(--color-ink);
     font-size: 0.8125rem;
@@ -227,7 +240,7 @@ body {
     min-height: 44px;
     width: 5rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--color-panel);
     padding: 0 0.6rem;
     font-size: 0.8125rem;
