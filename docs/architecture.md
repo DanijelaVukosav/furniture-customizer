@@ -352,5 +352,7 @@ ICC soft proof via libvips/lcms2 is the Phase-2 answer if complaints appear.
 ## Related documents
 
 - `prd.md` — the original product requirements specification.
+- `adding-furniture.md` — what adding a real piece of furniture involves, and why the
+  armchair fails on resolution arithmetic rather than on modelling.
 - `mvp-spec.md` — the implementation-grade spec for MVP #1 (the 3D configurator), including the
   verified transform mathematics, the build order and the acceptance criteria.
