@@ -81,9 +81,18 @@ function CameraReporter({ target }: { target: React.RefObject<HTMLDivElement | n
  * view was barely a top view at all. Letting the customer watch their photograph swing
  * round onto the back is worth more than four dead angles.
  */
+/**
+ * Dead-on, not three-quarter.
+ *
+ * These were derived from HERO when six presets were collapsed into two, which quietly
+ * made "Lice" mean "the flattering angle" instead of "the front". Looking at a face means
+ * looking straight at it: azimuth 0 puts the camera on the +Z axis, where the front shell
+ * points, and polar 90 is level with it. The opening camera stays on the hero angle --
+ * that is the better first impression -- but the buttons now do what they say.
+ */
 const FACES = [
-  { key: "front" as const, az: HERO.az, pol: HERO.pol },
-  { key: "back" as const, az: HERO.az + 180, pol: HERO.pol },
+  { key: "front" as const, az: 0, pol: 90 },
+  { key: "back" as const, az: 180, pol: 90 },
 ];
 
 function Studio() {
@@ -115,7 +124,7 @@ const FOV = 32;
 export function PreviewCanvas() {
   const controls = useRef<CameraControlsImpl | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
-  const [face, setFace] = useState(0);
+  const [face, setFace] = useState(-1);
   const skuId = useDesignStore((s) => s.skuId);
   const sku = findSku(skuId);
 
@@ -268,7 +277,7 @@ export function PreviewCanvas() {
         <button
           type="button"
           onClick={() => {
-            setFace(0);
+            setFace(-1);
             fit();
           }}
           aria-label={T.recenter}

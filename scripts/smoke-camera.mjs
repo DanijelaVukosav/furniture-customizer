@@ -25,6 +25,22 @@ const readCam = (page) =>
 
 const settle = (page) => page.waitForTimeout(1400);
 
+/**
+ * Waits for the camera to actually come to rest at a new value.
+ *
+ * data-cam is written on `rest` only, so a fixed sleep reads the PREVIOUS settled value
+ * whenever the transition outlasts it -- which looks exactly like "the control did
+ * nothing" and is how a working feature gets reported as broken.
+ */
+async function settleTo(page, previous) {
+  await page.waitForFunction(
+    (prev) => document.querySelector("[data-cam]")?.dataset.cam !== prev,
+    previous,
+    { timeout: 8000 },
+  );
+  await page.waitForTimeout(150);
+}
+
 // ---------- desktop: wheel must zoom ----------
 {
   const page = await browser.newPage({ viewport: { width: 1400, height: 880 } });
@@ -60,17 +76,27 @@ const settle = (page) => page.waitForTimeout(1400);
   // claim the page makes and therefore worth asserting.
   // The presets are ABSOLUTE targets, so normalise to the front first -- comparing against
   // wherever a drag happened to leave the camera measures nothing.
+  let raw = await page.evaluate(() => document.querySelector("[data-cam]").dataset.cam);
   await page.getByRole("button", { name: "Lice" }).click();
-  await settle(page);
+  await settleTo(page, raw);
   const azFront = (await readCam(page)).az;
+
+  raw = await page.evaluate(() => document.querySelector("[data-cam]").dataset.cam);
   await page.getByRole("button", { name: "Poleđina" }).click();
-  await settle(page);
+  await settleTo(page, raw);
   const azBack = (await readCam(page)).az;
   const swung = Math.abs(Math.abs(azBack - azFront) - 180) < 15;
   check("the back view swings the cushion round", swung, `az ${azFront} -> ${azBack}`);
+  // Both presets must be dead-on, not the three-quarter hero angle they were derived from.
+  check(
+    "the faces are frontal, not three-quarter",
+    Math.abs(azFront) < 5 && Math.abs(Math.abs(azBack) - 180) < 5,
+    `front ${azFront}, back ${azBack}`,
+  );
 
+  raw = await page.evaluate(() => document.querySelector("[data-cam]").dataset.cam);
   await page.getByRole("button", { name: "Lice" }).click();
-  await settle(page);
+  await settleTo(page, raw);
 
   // the zoom buttons must work too
   const d0 = (await readCam(page)).dist;
